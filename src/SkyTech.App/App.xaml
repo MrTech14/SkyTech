@@ -1,0 +1,231 @@
+<Application x:Class="SkyTech.App.App" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" ShutdownMode="OnExplicitShutdown">
+  <Application.Resources>
+    <ResourceDictionary>
+      <Color x:Key="CNight">#0B111C</Color>
+      <SolidColorBrush x:Key="Night" Color="#0B111C" />
+      <SolidColorBrush x:Key="Dusk" Color="#172234" />
+      <SolidColorBrush x:Key="Line" Color="#2B3B54" />
+      <SolidColorBrush x:Key="Cloud" Color="#F5F9FF" />
+      <SolidColorBrush x:Key="Haze" Color="#A6B6CC" />
+      <SolidColorBrush x:Key="Chute" Color="#6CC8FF" />
+      <SolidColorBrush x:Key="Clear" Color="#8FD6FF" />
+      <SolidColorBrush x:Key="Warn" Color="#FFC66B" />
+      <LinearGradientBrush x:Key="Glass" StartPoint="0,0" EndPoint="0,1">
+        <GradientStop Offset="0" Color="#F01C2940" />
+        <GradientStop Offset="1" Color="#F00B111C" />
+      </LinearGradientBrush>
+      <LinearGradientBrush x:Key="Edge" StartPoint="0,0" EndPoint="1,1">
+        <GradientStop Offset="0" Color="#8CFFFFFF" />
+        <GradientStop Offset="0.45" Color="#26FFFFFF" />
+        <GradientStop Offset="1" Color="#4D8FD6FF" />
+      </LinearGradientBrush>
+      <LinearGradientBrush x:Key="Sky" StartPoint="0,0" EndPoint="1,1">
+        <GradientStop Offset="0" Color="#8FE0FF" />
+        <GradientStop Offset="0.45" Color="#2F8DFF" />
+        <GradientStop Offset="1" Color="#0B2FB8" />
+      </LinearGradientBrush>
+      <FontFamily x:Key="Body">Segoe UI Variable Text, Segoe UI, DejaVu Sans</FontFamily>
+      <FontFamily x:Key="Dial">Segoe UI Variable Display Semibold, Segoe UI Semibold, Segoe UI, DejaVu Sans</FontFamily>
+      <!-- Con una chiave: se valesse ovunque, scolorirebbe il testo di pulsanti e suggerimenti. -->
+      <Style x:Key="Text" TargetType="{x:Type TextBlock}">
+        <Setter Property="FontFamily" Value="{StaticResource Body}" />
+        <Setter Property="Foreground" Value="{StaticResource Cloud}" />
+        <Setter Property="FontSize" Value="14" />
+      </Style>
+      <Style x:Key="Focus">
+        <Setter Property="Control.Template">
+          <Setter.Value>
+            <ControlTemplate>
+              <Rectangle Margin="-3" RadiusX="11" RadiusY="11" StrokeThickness="2" Stroke="{StaticResource Cloud}" />
+            </ControlTemplate>
+          </Setter.Value>
+        </Setter>
+      </Style>
+      <Style x:Key="Btn" TargetType="{x:Type Button}">
+        <Setter Property="FontFamily" Value="{StaticResource Body}" />
+        <Setter Property="FontSize" Value="14" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+        <Setter Property="Foreground" Value="{StaticResource Cloud}" />
+        <Setter Property="Background" Value="{StaticResource Dusk}" />
+        <Setter Property="Padding" Value="16,0" />
+        <Setter Property="Height" Value="36" />
+        <Setter Property="FrameworkElement.Cursor" Value="Hand" />
+        <Setter Property="FrameworkElement.FocusVisualStyle" Value="{StaticResource Focus}" />
+        <Setter Property="Template">
+          <Setter.Value>
+            <ControlTemplate TargetType="{x:Type Button}">
+              <Border Name="b" CornerRadius="9" Background="{TemplateBinding Control.Background}" Padding="{TemplateBinding Control.Padding}">
+                <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+              </Border>
+              <ControlTemplate.Triggers>
+                <Trigger Property="UIElement.IsMouseOver" Value="True">
+                  <Setter TargetName="b" Property="UIElement.Opacity" Value="0.86" />
+                </Trigger>
+                <Trigger Property="IsPressed" Value="True">
+                  <Setter TargetName="b" Property="UIElement.Opacity" Value="0.7" />
+                </Trigger>
+                <Trigger Property="IsEnabled" Value="False">
+                  <Setter TargetName="b" Property="UIElement.Opacity" Value="0.4" />
+                </Trigger>
+              </ControlTemplate.Triggers>
+            </ControlTemplate>
+          </Setter.Value>
+        </Setter>
+      </Style>
+      <Style x:Key="Hot" TargetType="{x:Type Button}" BasedOn="{StaticResource Btn}">
+        <Setter Property="Background" Value="{StaticResource Chute}" />
+        <Setter Property="Foreground" Value="{StaticResource Night}" />
+      </Style>
+      <Style x:Key="Icon" TargetType="{x:Type Button}" BasedOn="{StaticResource Btn}">
+        <Setter Property="Width" Value="36" />
+        <Setter Property="Padding" Value="0" />
+        <Setter Property="Background" Value="#00FFFFFF" />
+      </Style>
+      <Style x:Key="Mini" TargetType="{x:Type Button}">
+        <Setter Property="Width" Value="26" />
+        <Setter Property="Height" Value="26" />
+        <Setter Property="Background" Value="#00FFFFFF" />
+        <Setter Property="Foreground" Value="{StaticResource Cloud}" />
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="Template">
+          <Setter.Value>
+            <ControlTemplate TargetType="{x:Type Button}">
+              <Grid Background="#01FFFFFF">
+                <Ellipse Fill="{TemplateBinding Background}" />
+                <Ellipse Name="h" Fill="#FFFFFF" Opacity="0" />
+                <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+              </Grid>
+              <ControlTemplate.Triggers>
+                <Trigger Property="IsMouseOver" Value="True">
+                  <Setter TargetName="h" Property="Opacity" Value="0.16" />
+                </Trigger>
+                <Trigger Property="IsPressed" Value="True">
+                  <Setter TargetName="h" Property="Opacity" Value="0.28" />
+                </Trigger>
+                <Trigger Property="IsKeyboardFocused" Value="True">
+                  <Setter TargetName="h" Property="Opacity" Value="0.22" />
+                </Trigger>
+              </ControlTemplate.Triggers>
+            </ControlTemplate>
+          </Setter.Value>
+        </Setter>
+      </Style>
+      <Style x:Key="Small" TargetType="{x:Type Button}" BasedOn="{StaticResource Btn}">
+        <Setter Property="Height" Value="28" />
+        <Setter Property="FontSize" Value="12.5" />
+        <Setter Property="Padding" Value="12,0" />
+      </Style>
+      <Style x:Key="SmallHot" TargetType="{x:Type Button}" BasedOn="{StaticResource Small}">
+        <Setter Property="Background" Value="{StaticResource Chute}" />
+        <Setter Property="Foreground" Value="{StaticResource Night}" />
+      </Style>
+      <Style x:Key="Bare" TargetType="{x:Type TextBox}">
+        <Setter Property="FontFamily" Value="{StaticResource Body}" />
+        <Setter Property="FontSize" Value="13" />
+        <Setter Property="Foreground" Value="{StaticResource Cloud}" />
+        <Setter Property="CaretBrush" Value="{StaticResource Chute}" />
+        <Setter Property="VerticalContentAlignment" Value="Center" />
+        <Setter Property="Template">
+          <Setter.Value>
+            <ControlTemplate TargetType="{x:Type TextBox}">
+              <Border Background="#01FFFFFF">
+                <ScrollViewer Name="PART_ContentHost" VerticalAlignment="Center" />
+              </Border>
+            </ControlTemplate>
+          </Setter.Value>
+        </Setter>
+      </Style>
+      <Style x:Key="{x:Type TextBox}" TargetType="{x:Type TextBox}">
+        <Setter Property="FontFamily" Value="{StaticResource Body}" />
+        <Setter Property="FontSize" Value="14" />
+        <Setter Property="Foreground" Value="{StaticResource Cloud}" />
+        <Setter Property="TextBoxBase.CaretBrush" Value="{StaticResource Chute}" />
+        <Setter Property="Template">
+          <Setter.Value>
+            <ControlTemplate TargetType="{x:Type TextBox}">
+              <Border Name="b" CornerRadius="9" BorderThickness="1" Padding="10,7" Background="{StaticResource Dusk}" BorderBrush="{StaticResource Line}">
+                <ScrollViewer Name="PART_ContentHost" />
+              </Border>
+              <ControlTemplate.Triggers>
+                <Trigger Property="UIElement.IsKeyboardFocused" Value="True">
+                  <Setter TargetName="b" Property="Border.BorderBrush" Value="{StaticResource Cloud}" />
+                </Trigger>
+              </ControlTemplate.Triggers>
+            </ControlTemplate>
+          </Setter.Value>
+        </Setter>
+      </Style>
+      <Style x:Key="{x:Type PasswordBox}" TargetType="{x:Type PasswordBox}">
+        <Setter Property="FontFamily" Value="{StaticResource Body}" />
+        <Setter Property="PasswordBox.PasswordChar" Value="●" />
+        <Setter Property="FontSize" Value="14" />
+        <Setter Property="Foreground" Value="{StaticResource Cloud}" />
+        <Setter Property="PasswordBox.CaretBrush" Value="{StaticResource Chute}" />
+        <Setter Property="Template">
+          <Setter.Value>
+            <ControlTemplate TargetType="{x:Type PasswordBox}">
+              <Border Name="b" CornerRadius="9" BorderThickness="1" Padding="10,7" Background="{StaticResource Dusk}" BorderBrush="{StaticResource Line}">
+                <ScrollViewer Name="PART_ContentHost" />
+              </Border>
+              <ControlTemplate.Triggers>
+                <Trigger Property="UIElement.IsKeyboardFocused" Value="True">
+                  <Setter TargetName="b" Property="Border.BorderBrush" Value="{StaticResource Cloud}" />
+                </Trigger>
+              </ControlTemplate.Triggers>
+            </ControlTemplate>
+          </Setter.Value>
+        </Setter>
+      </Style>
+      <Style x:Key="{x:Type RadioButton}" TargetType="{x:Type RadioButton}">
+        <Setter Property="FontFamily" Value="{StaticResource Body}" />
+        <Setter Property="FontSize" Value="14" />
+        <Setter Property="Foreground" Value="{StaticResource Haze}" />
+        <Setter Property="FrameworkElement.Cursor" Value="Hand" />
+        <Setter Property="FrameworkElement.FocusVisualStyle" Value="{StaticResource Focus}" />
+        <Setter Property="Template">
+          <Setter.Value>
+            <ControlTemplate TargetType="{x:Type RadioButton}">
+              <Border Name="b" CornerRadius="9" Background="#00FFFFFF" BorderThickness="1" Padding="14,8" Margin="0,0,8,0" BorderBrush="{StaticResource Line}">
+                <ContentPresenter HorizontalAlignment="Center" />
+              </Border>
+              <ControlTemplate.Triggers>
+                <Trigger Property="ToggleButton.IsChecked" Value="True">
+                  <Setter TargetName="b" Property="Border.Background" Value="{StaticResource Dusk}" />
+                  <Setter TargetName="b" Property="Border.BorderBrush" Value="{StaticResource Chute}" />
+                  <Setter Property="Foreground" Value="{StaticResource Cloud}" />
+                </Trigger>
+              </ControlTemplate.Triggers>
+            </ControlTemplate>
+          </Setter.Value>
+        </Setter>
+      </Style>
+      <Style x:Key="{x:Type CheckBox}" TargetType="{x:Type CheckBox}">
+        <Setter Property="FontFamily" Value="{StaticResource Body}" />
+        <Setter Property="FontSize" Value="14" />
+        <Setter Property="Foreground" Value="{StaticResource Cloud}" />
+        <Setter Property="FrameworkElement.Cursor" Value="Hand" />
+        <Setter Property="Margin" Value="0,5" />
+        <Setter Property="FrameworkElement.FocusVisualStyle" Value="{StaticResource Focus}" />
+        <Setter Property="Template">
+          <Setter.Value>
+            <ControlTemplate TargetType="{x:Type CheckBox}">
+              <DockPanel Background="#00FFFFFF">
+                <Border Name="b" Width="20" Height="20" CornerRadius="6" BorderThickness="1.5" BorderBrush="{StaticResource Haze}">
+                  <Path Name="t" FlowDirection="LeftToRight" Data="M4,9 L7.5,12.5 L13.5,5" StrokeThickness="2.2" Visibility="Collapsed" Stroke="{StaticResource Night}" />
+                </Border>
+                <ContentPresenter Margin="10,0,0,0" VerticalAlignment="Center" />
+              </DockPanel>
+              <ControlTemplate.Triggers>
+                <Trigger Property="ToggleButton.IsChecked" Value="True">
+                  <Setter TargetName="b" Property="Border.Background" Value="{StaticResource Chute}" />
+                  <Setter TargetName="b" Property="Border.BorderBrush" Value="{StaticResource Chute}" />
+                  <Setter TargetName="t" Property="Visibility" Value="Visible" />
+                </Trigger>
+              </ControlTemplate.Triggers>
+            </ControlTemplate>
+          </Setter.Value>
+        </Setter>
+      </Style>
+    </ResourceDictionary>
+  </Application.Resources>
+</Application>

@@ -1,0 +1,75 @@
+<Window x:Class="SkyTech.App.Panel" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        WindowStyle="None" AllowsTransparency="True" Background="{x:Null}" ResizeMode="NoResize" ShowInTaskbar="False" Topmost="True" ShowActivated="False"
+        Width="420" Height="340" Title="SkyTech" UseLayoutRounding="True">
+  <Window.Resources>
+    <Style TargetType="{x:Type TextBlock}" BasedOn="{StaticResource Text}" />
+  </Window.Resources>
+  <StackPanel Margin="0,6,0,14">
+
+    <!-- Pillola: a riposo è larga circa 70 -->
+    <Grid HorizontalAlignment="Center" Height="36">
+      <Border CornerRadius="18" Background="#FF05080E" Opacity="0.45" IsHitTestVisible="False" Margin="1,2,1,0">
+        <Border.Effect><BlurEffect Radius="9" /></Border.Effect>
+      </Border>
+      <Border Name="Pill" CornerRadius="18" Background="{StaticResource Glass}" BorderBrush="{StaticResource Edge}" BorderThickness="1" MouseLeftButtonDown="Press" MouseMove="Drag" MouseLeftButtonUp="Release">
+        <StackPanel Orientation="Horizontal" Margin="5,0">
+
+          <Grid Name="Orb" Width="26" Height="26" Background="#01FFFFFF" ToolTip="Scrivi un comando" Cursor="Hand">
+            <Ellipse Name="Halo" Width="24" Height="24" Fill="#6CC8FF" Opacity="0" RenderTransformOrigin="0.5,0.5">
+              <Ellipse.RenderTransform><ScaleTransform x:Name="HaloSize" /></Ellipse.RenderTransform>
+            </Ellipse>
+            <Ellipse Name="Ball" Width="20" Height="20" Fill="{StaticResource Sky}" />
+            <Path Data="M6.4,5.7 L14.7,9.3 Q15.5,9.7 14.7,10.1 L11.4,11.4 L10.1,14.6 Q9.7,15.4 9.3,14.6 L5.8,6.4 Q5.6,5.4 6.4,5.7 Z" Fill="White" Width="20" Height="20" IsHitTestVisible="False" />
+            <Path Name="Spin" Stroke="{StaticResource Chute}" StrokeThickness="1.8" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Data="M13,1 A12,12 0 0 1 25,13" Visibility="Hidden" RenderTransformOrigin="0,0" IsHitTestVisible="False">
+              <Path.RenderTransform><RotateTransform x:Name="Turn" CenterX="13" CenterY="13" /></Path.RenderTransform>
+            </Path>
+          </Grid>
+
+          <Grid Name="Middle" Width="0" ClipToBounds="True" Background="#01FFFFFF">
+            <TextBlock Name="StateText" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center" HorizontalAlignment="Left" Margin="7,0,6,1" TextTrimming="CharacterEllipsis" />
+            <Grid Name="InputRow" Width="230" HorizontalAlignment="Left" Visibility="Collapsed">
+              <TextBlock Name="Hint" FontSize="13" Foreground="{StaticResource Haze}" IsHitTestVisible="False" Margin="9,0,4,1" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+              <TextBox Name="Input" Style="{StaticResource Bare}" Margin="7,0,4,1" AutomationProperties.Name="Scrivi cosa fare" KeyDown="InputKey" />
+            </Grid>
+          </Grid>
+
+          <Button Name="MicBtn" Style="{StaticResource Mini}" AutomationProperties.Name="Microfono" Click="ToggleMic">
+            <Path Name="MicIcon" Width="16" Height="16" Stroke="{StaticResource Cloud}" StrokeThickness="1.5" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Data="M8,1.6 A2.2,2.2 0 0 1 10.2,3.8 L10.2,7.4 A2.2,2.2 0 0 1 5.8,7.4 L5.8,3.8 A2.2,2.2 0 0 1 8,1.6 Z M3.6,7.4 A4.4,4.4 0 0 0 12.4,7.4 M8,11.9 L8,14.2" />
+          </Button>
+          <Button Name="GearBtn" Style="{StaticResource Mini}" ToolTip="Impostazioni" AutomationProperties.Name="Impostazioni" Click="OpenSettings" Visibility="Collapsed">
+            <Path Width="16" Height="16" Stroke="{StaticResource Cloud}" StrokeThickness="1.5" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Data="M2.5,5 L8,5 M12,5 L13.5,5 M10,3.2 L10,6.8 M2.5,11 L4,11 M8,11 L13.5,11 M6,9.2 L6,12.8" />
+          </Button>
+          <Button Name="HideBtn" Style="{StaticResource Mini}" ToolTip="Nascondi. Per riaprire usa la scorciatoia o l'icona vicino all'orologio" AutomationProperties.Name="Nascondi" Click="HidePanel" Visibility="Collapsed">
+            <Path Width="16" Height="16" Stroke="{StaticResource Cloud}" StrokeThickness="1.5" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Data="M4.5,4.5 L11.5,11.5 M11.5,4.5 L4.5,11.5" />
+          </Button>
+          <Button Name="ResumeBtn" Style="{StaticResource Mini}" Background="{StaticResource Chute}" ToolTip="Riprendi" AutomationProperties.Name="Riprendi" Click="ContinueWork" Visibility="Collapsed" Margin="2,0,0,0">
+            <Path Width="16" Height="16" Fill="{StaticResource Night}" Data="M5.8,3.8 L12.4,8 L5.8,12.2 Z" />
+          </Button>
+          <Button Name="StopBtn" Style="{StaticResource Mini}" Background="{StaticResource Cloud}" ToolTip="Ferma (oppure Esc due volte)" AutomationProperties.Name="Ferma" Click="StopWork" Visibility="Collapsed" Margin="4,0,0,0">
+            <Rectangle Width="9" Height="9" RadiusX="2" RadiusY="2" Fill="{StaticResource Night}" />
+          </Button>
+        </StackPanel>
+      </Border>
+    </Grid>
+
+    <!-- Riquadro sotto: risposte lunghe, richieste di conferma, problemi -->
+    <Border Name="Bubble" Visibility="Collapsed" HorizontalAlignment="Center" MaxWidth="350" Margin="0,7,0,0" CornerRadius="14" Background="{StaticResource Glass}" BorderBrush="{StaticResource Edge}" BorderThickness="1" Padding="13,10" MouseLeftButtonDown="Press" MouseMove="Drag" MouseLeftButtonUp="Release">
+      <StackPanel>
+        <DockPanel>
+          <Button Name="CloseBtn" DockPanel.Dock="Right" Style="{StaticResource Mini}" Width="20" Height="20" VerticalAlignment="Top" Margin="8,-2,-5,0" ToolTip="Chiudi" AutomationProperties.Name="Chiudi messaggio" Click="CloseBubble">
+            <Path Width="16" Height="16" Stroke="{StaticResource Haze}" StrokeThickness="1.4" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Data="M5,5 L11,11 M11,5 L5,11" />
+          </Button>
+          <Ellipse Name="WarnDot" DockPanel.Dock="Left" Width="7" Height="7" Fill="{StaticResource Warn}" VerticalAlignment="Top" Margin="0,6,9,0" />
+          <ScrollViewer MaxHeight="190" VerticalScrollBarVisibility="Auto">
+            <TextBlock Name="LineText" FontSize="13" LineHeight="18" TextWrapping="Wrap" />
+          </ScrollViewer>
+        </DockPanel>
+        <TextBlock Name="SayText" FontSize="12.5" Foreground="{StaticResource Chute}" TextWrapping="Wrap" Margin="16,6,0,0" Visibility="Collapsed" />
+        <StackPanel Name="Choices" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,10,0,0">
+          <Button Name="SecondBtn" Style="{StaticResource Small}" Click="Second" />
+          <Button Name="FirstBtn" Style="{StaticResource SmallHot}" Margin="7,0,0,0" Click="First" />
+        </StackPanel>
+      </StackPanel>
+    </Border>
+  </StackPanel>
+</Window>

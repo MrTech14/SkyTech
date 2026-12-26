@@ -1,0 +1,89 @@
+<Window x:Class="SkyTech.App.SettingsWindow" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" Title="Impostazioni" Width="560" SizeToContent="Height" MaxHeight="860" WindowStartupLocation="CenterScreen" Background="{StaticResource Night}" ResizeMode="CanMinimize" Icon="/skytech.ico">
+  <Window.Resources>
+    <Style TargetType="{x:Type TextBlock}" BasedOn="{StaticResource Text}" />
+  </Window.Resources>
+  <DockPanel Name="Root">
+    <Border DockPanel.Dock="Bottom" BorderBrush="{StaticResource Line}" BorderThickness="0,1,0,0" Padding="24,14">
+      <DockPanel LastChildFill="False">
+        <Button DockPanel.Dock="Right" Style="{StaticResource Hot}" Content="Salva" IsDefault="True" Click="SaveAll" />
+        <Button DockPanel.Dock="Right" Style="{StaticResource Btn}" Content="Annulla" Margin="0,0,8,0" IsCancel="True" />
+        <TextBlock Name="Problem" Foreground="{StaticResource Chute}" VerticalAlignment="Center" TextWrapping="Wrap" MaxWidth="300" />
+      </DockPanel>
+    </Border>
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+      <StackPanel Margin="24,20">
+        <TextBlock Text="Lingua" FontFamily="{StaticResource Dial}" FontSize="19" Margin="0,0,0,10" />
+        <StackPanel Orientation="Horizontal" Margin="0,0,0,24">
+          <RadioButton Name="UiIt" GroupName="u" Content="Italiano" Checked="TongueSwap" />
+          <RadioButton Name="UiEn" GroupName="u" Content="English" Checked="TongueSwap" />
+          <RadioButton Name="UiAr" GroupName="u" Content="العربية" Checked="TongueSwap" />
+        </StackPanel>
+        <TextBlock Text="Cervello" FontFamily="{StaticResource Dial}" FontSize="19" Margin="0,0,0,10" />
+        <StackPanel Orientation="Horizontal">
+          <RadioButton Name="UseGemini" GroupName="p" Content="Gemini" Checked="Swap" />
+          <RadioButton Name="UseOpenAI" GroupName="p" Content="ChatGPT (OpenAI)" Checked="Swap" />
+          <RadioButton Name="UseClaude" GroupName="p" Content="Claude" Checked="Swap" />
+          <RadioButton Name="UseOther" GroupName="p" Content="Altro" Checked="Swap" />
+        </StackPanel>
+        <TextBlock Name="About" Foreground="{StaticResource Haze}" FontSize="13" TextWrapping="Wrap" Margin="0,10,0,12" />
+        <DockPanel Margin="0,0,0,6">
+          <TextBlock Name="KeyLink" DockPanel.Dock="Right" FontSize="13">
+            <Hyperlink Name="GetKey" Foreground="{StaticResource Clear}" Click="OpenKeyPage">Crea una chiave</Hyperlink>
+          </TextBlock>
+          <TextBlock Text="Chiave API" />
+        </DockPanel>
+        <PasswordBox Name="ApiKey" FlowDirection="LeftToRight" AutomationProperties.Name="Chiave API" />
+        <TextBlock Name="Found" Foreground="{StaticResource Clear}" FontSize="13" TextWrapping="Wrap" Margin="0,6,0,0" />
+        <StackPanel Name="Where">
+          <TextBlock Text="Di chi è questa chiave?" Margin="0,12,0,6" />
+          <WrapPanel Name="Known" />
+          <TextBox Name="Address" FlowDirection="LeftToRight" Margin="0,8,0,0" AutomationProperties.Name="Indirizzo del servizio" />
+        </StackPanel>
+        <TextBlock Text="Modello" Margin="0,12,0,6" />
+        <TextBox Name="Model" FlowDirection="LeftToRight" AutomationProperties.Name="Modello" />
+        <TextBlock Text="Comportamento" FontFamily="{StaticResource Dial}" FontSize="19" Margin="0,24,0,10" />
+        <StackPanel Orientation="Horizontal" Margin="0,0,0,14">
+          <RadioButton Name="Does" GroupName="m" Content="Fa le cose per me" Checked="ModeSwap" />
+          <RadioButton Name="Guides" GroupName="m" Content="Mi guida senza toccare nulla" Checked="ModeSwap" />
+        </StackPanel>
+        <TextBlock Name="ModeNote" Foreground="{StaticResource Haze}" FontSize="13" TextWrapping="Wrap" Margin="0,-4,0,14" />
+        <TextBlock Text="Ragionamento" Margin="0,0,0,6" />
+        <StackPanel Orientation="Horizontal">
+          <RadioButton Name="ThinkFast" GroupName="t" Content="Veloce" Checked="ThinkSwap" />
+          <RadioButton Name="ThinkDeep" GroupName="t" Content="Ragionato" Checked="ThinkSwap" />
+        </StackPanel>
+        <TextBlock Name="ThinkNote" Foreground="{StaticResource Haze}" FontSize="13" TextWrapping="Wrap" Margin="0,8,0,14" />
+        <TextBlock Text="Velocità del mouse e della scrittura" Margin="0,0,0,6" />
+        <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
+          <RadioButton Name="Slow" GroupName="s" Content="Calma" />
+          <RadioButton Name="Mid" GroupName="s" Content="Equilibrata" />
+          <RadioButton Name="Fast" GroupName="s" Content="Veloce" />
+        </StackPanel>
+        <TextBlock Text="Lingue che usi di più (facoltativo)" Margin="0,8,0,6" />
+        <TextBox Name="Spoken" AutomationProperties.Name="Lingue che usi di più (facoltativo)" />
+        <TextBlock Text="Puoi parlargli o scrivergli in qualsiasi lingua: la riconosce da solo. Indicare qui le tue lo aiuta con accenti e dialetti." Foreground="{StaticResource Haze}" FontSize="13" TextWrapping="Wrap" Margin="0,6,0,12" />
+        <CheckBox Name="OwnPointer" Content="Usa un puntatore suo e lascia libero il mio mouse" />
+        <CheckBox Name="MicOn" Content="La scorciatoia accende subito il microfono" />
+        <CheckBox Name="Speak" Content="Rispondi anche a voce, non solo con il testo" />
+        <CheckBox Name="Detail" Content="Scrivi nel diario anche frasi e passi, per trovare gli errori. Resta sul tuo PC" />
+        <Grid Margin="0,10,0,0">
+          <Grid.ColumnDefinitions>
+            <ColumnDefinition />
+            <ColumnDefinition Width="12" />
+            <ColumnDefinition />
+          </Grid.ColumnDefinitions>
+          <StackPanel>
+            <TextBlock Text="Nome dell'assistente" Margin="0,0,0,6" />
+            <TextBox Name="AppName" AutomationProperties.Name="Nome dell'assistente" />
+          </StackPanel>
+          <StackPanel Grid.Column="2">
+            <TextBlock Text="Scorciatoia" Margin="0,0,0,6" />
+            <TextBox Name="Hot" FlowDirection="LeftToRight" AutomationProperties.Name="Scorciatoia" />
+          </StackPanel>
+        </Grid>
+        <TextBlock Text="Istruzioni che valgono sempre" Margin="0,12,0,6" />
+        <TextBox Name="Custom" Height="76" AcceptsReturn="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" AutomationProperties.Name="Istruzioni che valgono sempre" />
+      </StackPanel>
+    </ScrollViewer>
+  </DockPanel>
+</Window>

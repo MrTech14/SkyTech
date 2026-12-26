@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <AssemblyName>SkyTech</AssemblyName>
+    <RootNamespace>SkyTech.App</RootNamespace>
+    <TargetFramework>net10.0-windows10.0.19041.0</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <UseWindowsForms>true</UseWindowsForms>
+    <Nullable>enable</Nullable>
+    <LangVersion>14</LangVersion>
+    <PlatformTarget>x64</PlatformTarget>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <ApplicationIcon>skytech.ico</ApplicationIcon>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <Version>1.7.0</Version>
+    <DebugType>none</DebugType>
+    <NoWarn>$(NoWarn);CS8600;CS8601;CS8602;CS8603;CS8604;CS8618;CS8619;CS8622;CS8625;CS8629;CS4014;WFO0003;CA1416</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <Resource Include="skytech.ico" />
+    <PackageReference Include="NAudio.WinMM" Version="2.2.1" />
+    <ProjectReference Include="../SkyTech.Core/SkyTech.Core.csproj" />
+  </ItemGroup>
+</Project>
