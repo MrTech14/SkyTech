@@ -153,6 +153,12 @@ public sealed class Agent(Settings settings, IDesktop desktop, Func<string?, Liv
 	/// <summary>Ultimo sito aperto in questa richiesta.</summary>
 	private string _site = "";
 
+	/// <summary>Ultima pagina aperta in questa richiesta.</summary>
+	private string _page = "";
+
+	/// <summary>Schede e finestre chiuse in questa richiesta.</summary>
+	private int _shut;
+
 	private long _voiceAt;
 
 	private const int LongRequest = 7;
@@ -650,6 +656,8 @@ public sealed class Agent(Settings settings, IDesktop desktop, Func<string?, Liv
 			_trace.Clear();
 			_stuck = 0;
 			_site = "";
+			_page = "";
+			_shut = 0;
 			_planned = false;
 			_plan = null;
 		}
@@ -1082,6 +1090,7 @@ public sealed class Agent(Settings settings, IDesktop desktop, Func<string?, Liv
 			_fresh = _elements.Count > 0 && Stopwatch.GetElapsedTime(_listedAt) < TimeSpan.FromSeconds(3L);
 			int done = 0;
 			ulong? before = Snap()?.Hash;
+			int shut = _shut;
 			string text = null;
 			_early = null;
 			_note = "";
@@ -1140,6 +1149,8 @@ public sealed class Agent(Settings settings, IDesktop desktop, Func<string?, Liv
 			else if (done > 0 && (object)frame != null && frame.Hash == before)
 			{
 				jsonObject["warning"] = "nothing changed on screen";
+				// Non si è chiuso niente: può riprovare.
+				_shut = shut;
 			}
 			_stuck = (text != null || jsonObject["warning"] != null) ? (_stuck + 1) : 0;
 			if (_stuck == 2 && brain is { Home: false })
@@ -1332,6 +1343,15 @@ public sealed class Agent(Settings settings, IDesktop desktop, Func<string?, Liv
 			}
 			_switched[which] = Environment.TickCount64;
 		}
+		if (Switches.Closes(s, target))
+		{
+			if (Switches.Closings(_ask) is int asked && _shut >= asked)
+			{
+				_note = "already closed what the user asked: this step was skipped, because it would close something else. If nothing else was asked, call done";
+				return null;
+			}
+			_shut++;
+		}
 		Decision d = Safety.Check(s, target, _typed.Length > 0, _ask, _shell);
 		if (d.Verdict == Verdict.Deny)
 		{
@@ -1430,11 +1450,13 @@ public sealed class Agent(Settings settings, IDesktop desktop, Func<string?, Liv
 			if (Uri.TryCreate(s.Text ?? "", UriKind.Absolute, out Uri? page) && page.Host.Length > 0)
 			{
 				// La pagina iniziale di un sito appena aperto porterebbe via da quella giusta.
-				if (page.Host == _site && page.PathAndQuery.Length <= 1)
+				if (page.AbsoluteUri == _page || (page.Host == _site && page.PathAndQuery.Length <= 1))
 				{
+					_note = "this page was already opened for this request: it was not opened again. Go on from what you see, or call done";
 					return null;
 				}
 				_site = page.Host;
+				_page = page.AbsoluteUri;
 			}
 			string instead = SearchTrap.AppInstead(_ask, s.Text);
 			if (instead != null && await desktop.OpenAsync(instead, ct) == "")

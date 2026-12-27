@@ -562,16 +562,16 @@ Check("schermo intero in più modi", Instant.Spoken("mettilo a schermo intero")?
 {
     var o = new Home(); var seen = new List<(string, double)>(); using var l = new Local(o);
     Check("Ollama acceso", await l.RunsAsync(default)); var got = await l.PrepareAsync("", (w, p) => seen.Add((w, p)), default);
-    Check("prepara: scarica il modello piccolo e la voce", got == (Local.Eyes, Local.Hearing) && o.Pulled.SequenceEqual(new[] { Local.Eyes, Local.Hearing }), got + " " + string.Join(",", o.Pulled));
-    Check("prepara: avanzamento da 0 a 1", seen.Count > 2 && seen.All(x => x.Item2 is >= 0 and <= 1) && seen.Last().Item2 == 1.0, string.Join(",", seen));
-    Check("prepara: memoria più grande", o.Made?["from"]?.ToString() == Local.Eyes && o.Made["model"]?.ToString() == Local.Mine && (int)o.Made["parameters"]["num_ctx"] == 8192, o.Made?.ToJsonString());
+    Check("prepara: scarica il modello piccolo e la voce", got == (Local.Eyes, Local.Voice) && o.Pulled.SequenceEqual(new[] { Local.Eyes, Local.Hearing }), got + " " + string.Join(",", o.Pulled));
+    Check("prepara: avanzamento da 0 a 1", seen.Count > 2 && seen.All(x => x.Item2 is >= 0 and <= 1) && seen.Last() == ("", 1.0) && seen[^2].Item2 == 1.0, string.Join(",", seen));
+    Check("prepara: memoria più grande", o.Made[0]["from"].ToString() == Local.Eyes && o.Made[0]["model"].ToString() == Local.Mine && (int)o.Made[0]["parameters"]["num_ctx"] == 8192, o.Made[0].ToJsonString()); Check("prepara: chi ascolta ha un limite", o.Made[1]["from"].ToString() == Local.Hearing && o.Made[1]["model"].ToString() == Local.Voice && (int)o.Made[1]["parameters"]["num_predict"] == 200, o.Made[1].ToJsonString());
 }
 {
     var o = new Home { Have = { "qwen3-vl:4b-instruct", "lfm3-audio:latest", "llama3:latest" } }; using var l = new Local(o); var got = await l.PrepareAsync("", (w, p) => { }, default);
-    Check("prepara: usa ciò che c'è già", got == ("qwen3-vl:4b-instruct", Local.Hearing) && o.Pulled.Count == 0, got + " " + string.Join(",", o.Pulled));
+    Check("prepara: usa ciò che c'è già", got == ("qwen3-vl:4b-instruct", Local.Voice) && o.Pulled.Count == 0, got + " " + string.Join(",", o.Pulled));
 }
 {
-    var o = new Home { Deaf = true }; using var l = new Local(o); var got = await l.PrepareAsync("", (w, p) => { }, default); Check("voce non disponibile: resta la scrittura", got == (Local.Eyes, ""));
+    var o = new Home { Deaf = true }; using var l = new Local(o); var got = await l.PrepareAsync("", (w, p) => { }, default); Check("voce non disponibile: resta la scrittura", got == (Local.Eyes, "")); var said = new List<string>(); using var slow = new Local(new Home { Mute = true }, said.Add, TimeSpan.FromMilliseconds(300)); var late = slow.PrepareAsync("", (w, p) => { }, default); Check("la voce non risponde: non resta ferma e lo scrive nel diario", await Task.WhenAny(late, Task.Delay(4000)) == late && await late == (Local.Eyes, "") && said.Any(x => x.Contains("in tempo")), string.Join("|", said));
     o = new Home { Broken = "pull model manifest: 412: requires a newer version of Ollama" }; using var l2 = new Local(o); string why = ""; try { await l2.PrepareAsync("", (w, p) => { }, default); } catch (HttpRequestException ex) { why = ex.Message; } Check("scaricamento fallito: dice perché", why.Contains("newer version"), why);
     o = new Home { Off = true }; using var l3 = new Local(o); Check("Ollama spento", !await l3.RunsAsync(default));
 }
@@ -602,6 +602,20 @@ foreach (var (what, raw) in new[] { ("passi", "```json\n{\"steps\":[{\"do\":\"ty
 {
     var (a, d, o, log) = await AtHome(new[] { "say|Il pulsante {Salva} è in alto." }); string said = ""; a.ReplyText += x => said += x; a.Say("che cos'è questo?"); await Until(() => said != ""); Check("sul PC: risposta normale con parentesi", said == "Il pulsante {Salva} è in alto." && d.Did.Count == 0, said); a.Stop();
     var o2 = new Home { Says = new[] { "say|{\"point_2d\": [250, 750]}" } }; var p = await new Brain(new Settings { Provider = Provider.Local }, "locale", o2, null, Local.Service).FindAsync("Salva", new Frame(new byte[10], 1439, 809, 1), default); Check("sul PC: trova un punto da 0 a 1000", p is (0.25, 0.75), p + "");
+}
+// 30. chiudere una volta sola, stessa pagina una volta sola
+foreach (var (said, want) in new (string, int?)[] { ("Chiudi questa pagina.", 1), ("اقفله.", 1), ("Chiudi questa pagina.Anche questa.", 2), ("chiudi tutte le schede", null), ("chiudi due schede", null), ("compila il modulo", null), ("chiudi il blocco note e chiudi chrome", 2), ("أغلق الصفحة", 1), ("close this tab", 1), ("chiudi questa pagina e apri chrome", 1) })
+    Check($"chiusure chieste: «{said}»", Switches.Closings(said) == want, Switches.Closings(said) + "");
+{
+    string w = "[{\"do\":\"keys\",\"keys\":\"ctrl+w\"}]", f = "[{\"do\":\"keys\",\"keys\":\"alt+f4\"}]";
+    var (a, log, d, texts, outs) = await Smart(new[] { w, w, w, f, f, End }, s => ""); a.Say("Chiudi questa pagina."); await Until(() => outs.Count == 6, 9000);
+    Check("«chiudi questa pagina»: ne chiude una sola", d.Did.Count(x => x.Contains("ctrl+w") || x.Contains("alt+f4")) == 1 && outs[1]["note"].ToString().Contains("already closed"), string.Join(",", d.Did)); a.Stop();
+    (a, log, d, texts, outs) = await Smart(new[] { w, w, w, End }, s => ""); a.Say("chiudi tutte le schede"); await Until(() => outs.Count == 4, 9000); Check("«chiudi tutte le schede»: può continuare", d.Did.Count(x => x.Contains("ctrl+w")) == 3, string.Join(",", d.Did)); a.Stop();
+    string g = "[{\"do\":\"open\",\"text\":\"https://www.google.com/search?q=anime\"}]"; (a, log, d, texts, outs) = await Smart(new[] { g, g, End }, s => ""); a.Say("cerca anime"); await Until(() => outs.Count == 3, 9000); Check("stessa ricerca: una sola scheda", d.Did.Count(x => x.StartsWith("open")) == 1, string.Join(",", d.Did)); a.Stop();
+}
+{
+    byte[] got = null; var e = new Ear(16000, x => got = x); byte[] Tone(double sec, int v) { var b = new byte[(int)(16000 * sec) * 2]; for (int i = 0; i < b.Length / 2; i++) { short s = (short)(i % 20 < 10 ? v : -v); b[2 * i] = (byte)s; b[2 * i + 1] = (byte)(s >> 8); } return b; }
+    for (int i = 0; i < 10; i++) e.Feed(Tone(0.05, 20)); for (int i = 0; i < 5; i++) e.Feed(Tone(0.05, 6000)); for (int i = 0; i < 9; i++) e.Feed(Tone(0.05, 20)); Check("un «sì» breve arriva lungo più di un secondo", got != null && got.Length - 44 >= 38400, (got?.Length ?? 0) + "");
 }
 Console.WriteLine(bad == 0 ? "\nTUTTO OK" : $"\n{bad} ERRORI"); return bad;
 
@@ -697,7 +711,7 @@ class Mind(Func<string, string> think) : HttpMessageHandler { protected override
 /// Un finto Ollama con le risposte descritte nella sua documentazione.
 class Home : HttpMessageHandler
 {
-    public List<string> Have = new(), Pulled = new(); public JsonObject Made; public bool Deaf, Off; public string Broken = "", Form = ""; public string[] Says = Array.Empty<string>(); public readonly List<JsonObject> Bodies = new();
+    public List<string> Have = new(), Pulled = new(); public readonly List<JsonObject> Made = new(); public bool Deaf, Off, Mute; public string Broken = "", Form = ""; public string[] Says = Array.Empty<string>(); public readonly List<JsonObject> Bodies = new();
     static HttpResponseMessage Ok(string s) => new(HttpStatusCode.OK) { Content = new StringContent(s) };
     protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage r, CancellationToken c)
     {
@@ -705,10 +719,10 @@ class Home : HttpMessageHandler
         if (path == "/api/version") return Ok("{\"version\":\"0.41.0\"}"); if (path == "/v1/models") return Ok("{\"data\":[{\"id\":\"skytech-locale:latest\"}]}");
         if (path == "/api/tags") return Ok("{\"models\":[" + string.Join(",", Have.Select(x => "{\"name\":\"" + x + "\"}")) + "]}");
         string text = await r.Content.ReadAsStringAsync(c);
-        if (path == "/v1/audio/transcriptions") { Form = text; return Deaf ? new(HttpStatusCode.BadRequest) { Content = new StringContent("{\"error\":{\"message\":\"model does not support audio\"}}") } : Ok("{\"text\":\" apri chrome \"}"); }
+        if (path == "/v1/audio/transcriptions") { Form = text; if (Mute) await Task.Delay(-1, c); return Deaf ? new(HttpStatusCode.BadRequest) { Content = new StringContent("{\"error\":{\"message\":\"model does not support audio\"}}") } : Ok("{\"text\":\" apri chrome \"}"); }
         var j = (JsonObject)JsonNode.Parse(text);
         if (path == "/api/pull") { if (Broken != "") return Ok("{\"status\":\"pulling manifest\"}\n{\"error\":\"" + Broken + "\"}\n"); Pulled.Add(j["model"].ToString()); return Ok("{\"status\":\"pulling manifest\"}\n{\"status\":\"pulling a\",\"digest\":\"a\",\"total\":100}\n{\"status\":\"pulling a\",\"digest\":\"a\",\"total\":100,\"completed\":60}\n{\"status\":\"pulling a\",\"digest\":\"a\",\"total\":100,\"completed\":100}\n{\"status\":\"success\"}\n"); }
-        if (path == "/api/create") { Made = j; return Ok("{\"status\":\"success\"}\n"); }
+        if (path == "/api/create") { Made.Add(j); return Ok("{\"status\":\"success\"}\n"); }
         string[] p; lock (Bodies) { Bodies.Add(j); p = Says[Math.Min(Bodies.Count, Says.Length) - 1].Split('|', 2); }
         if (j["stream"]?.ToString() != "true") return Ok(new JsonObject { ["choices"] = new JsonArray(new JsonObject { ["message"] = new JsonObject { ["content"] = p[1] } }) }.ToJsonString());
         var delta = p[0] == "say" ? new JsonObject { ["content"] = p[1] } : new JsonObject { ["content"] = "", ["tool_calls"] = new JsonArray(new JsonObject { ["index"] = 0, ["id"] = "call_" + Bodies.Count, ["type"] = "function", ["function"] = new JsonObject { ["name"] = p[0], ["arguments"] = p[1] } }) };

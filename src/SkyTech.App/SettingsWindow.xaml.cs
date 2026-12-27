@@ -251,7 +251,7 @@ public partial class SettingsWindow : Window
 			GetOllama.Visibility = runs ? Visibility.Collapsed : Visibility.Visible;
 			HereNote.Text = !runs ? Tongue.Of("Serve Ollama, un programma gratuito. Installalo, poi premi Prepara.")
 				: ((_here.Model.Length == 0) ? Tongue.Of("Ollama è pronto. Premi Prepara: scarica i modelli una volta sola, fino a 4 GB.")
-				: ((_here.Ear.Length > 0) ? Tongue.Of("Pronto: funziona anche senza Internet.") : Tongue.Of("Pronto, ma solo scrivendo: per la voce aggiorna Ollama e premi di nuovo Prepara.")));
+				: ((_here.Ear.Length > 0) ? Tongue.Of("Pronto: funziona anche senza Internet.") : Tongue.Of("Pronto, ma solo scrivendo: la voce non ha risposto. Aggiorna Ollama e premi di nuovo Prepara.")));
 		}
 		catch (OperationCanceledException)
 		{
@@ -268,12 +268,14 @@ public partial class SettingsWindow : Window
 			HereNote.Text = Tongue.Of("Preparo…");
 			if (await Ollama.WakeAsync(_open.Token))
 			{
-				using Local local = new Local();
+				GetOllama.Visibility = Visibility.Collapsed;
+				using Local local = new Local(log: Store.Log);
 				_here = await local.PrepareAsync(_models[Provider.Local], (string what, double done) => Dispatcher.BeginInvoke(() =>
 				{
 					HereBar.Visibility = Visibility.Visible;
 					HereBar.Value = done;
-					HereNote.Text = Tongue.Of("Scarico {0}", what) + $" {done:P0}";
+					HereBar.IsIndeterminate = what.Length == 0;
+					HereNote.Text = (what.Length == 0) ? Tongue.Of("Scaricato. Provo la voce: può volerci un minuto…") : (Tongue.Of("Scarico {0}", what) + $" {done:P0}");
 				}), _open.Token);
 				_models[Provider.Local] = _here.Model;
 				if (Now == Provider.Local)
@@ -294,6 +296,7 @@ public partial class SettingsWindow : Window
 		// Gli ultimi avanzamenti sono ancora in coda: lo stato va scritto dopo.
 		await Dispatcher.InvokeAsync(() =>
 		{
+			HereBar.IsIndeterminate = false;
 			HereBar.Visibility = Visibility.Collapsed;
 			Prepare.IsEnabled = true;
 			State();
@@ -334,7 +337,7 @@ public partial class SettingsWindow : Window
 		}
 		if (chosen == Provider.Local && (_here.Model.Length == 0 || _models[chosen] != _here.Model))
 		{
-			Problem.Text = Tongue.Of("Prima premi Prepara.");
+			Problem.Text = Tongue.Of(Prepare.IsEnabled ? "Prima premi Prepara." : "Sto ancora preparando: aspetta che finisca.");
 			return;
 		}
 		bool local = chosen == Provider.Local || chosen == Provider.Other && Uri.TryCreate(_address, UriKind.Absolute, out Uri? home) && home.IsLoopback;

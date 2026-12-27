@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Net;
@@ -12,7 +13,8 @@ using System.Threading.Tasks;
 namespace SkyTech.Core;
 
 /// <summary>L'intelligenza artificiale dentro il PC, attraverso Ollama: gratis, senza chiave e senza Internet.</summary>
-public sealed class Local(HttpMessageHandler? handler = null) : IDisposable
+/// <param name="patience">Quanto aspettare la prova della voce, primo caricamento compreso.</param>
+public sealed class Local(HttpMessageHandler? handler = null, Action<string>? log = null, TimeSpan? patience = null) : IDisposable
 {
 	private const string Root = "http://127.0.0.1:11434";
 
@@ -26,6 +28,12 @@ public sealed class Local(HttpMessageHandler? handler = null) : IDisposable
 
 	/// <summary>Lo stesso modello con più memoria: quella predefinita non basta per istruzioni, schermo ed elenco dei pulsanti.</summary>
 	public const string Mine = "skytech-locale";
+
+	/// <summary>
+	/// Quello che ascolta, con un limite: senza, su un silenzio può scrivere all'infinito.
+	/// Lavora sul processore, così non scaccia dalla scheda video quello che vede.
+	/// </summary>
+	public const string Voice = "skytech-voce";
 
 	private readonly HttpClient _http = new HttpClient(handler ?? new SocketsHttpHandler())
 	{
@@ -49,7 +57,7 @@ public sealed class Local(HttpMessageHandler? handler = null) : IDisposable
 
 	/// <summary>Scarica ciò che manca e prova la voce.</summary>
 	/// <param name="wanted">Modello scelto dalla persona; vuoto: uno adatto già presente, altrimenti il più piccolo.</param>
-	/// <param name="step">Che cosa sta scaricando e a che punto è, da 0 a 1.</param>
+	/// <param name="step">Che cosa sta scaricando e a che punto è, da 0 a 1; senza nome mentre prova la voce.</param>
 	/// <returns>Il modello usato e quello che ascolta, vuoto se su questo PC la voce non funziona.</returns>
 	public async Task<(string Model, string Ear)> PrepareAsync(string wanted, Action<string, double> step, CancellationToken ct)
 	{
@@ -72,12 +80,24 @@ public sealed class Local(HttpMessageHandler? handler = null) : IDisposable
 			{
 				await StreamAsync("/api/pull", new JsonObject { ["model"] = Hearing }, (double p) => step(Hearing, p), ct);
 			}
-			await new Ears(Service.Address, "", Hearing).HearAsync(_http, Ear.Wav(new byte[32000], 16000), "", "", ct);
-			return (eyes, Hearing);
+			step("", 1.0);
+			await StreamAsync("/api/create", new JsonObject
+			{
+				["model"] = Voice,
+				["from"] = Hearing,
+				["parameters"] = new JsonObject { ["num_predict"] = 200, ["temperature"] = 0, ["num_gpu"] = 0 }
+			}, null, ct);
+			using CancellationTokenSource cap = CancellationTokenSource.CreateLinkedTokenSource(ct);
+			cap.CancelAfter(patience ?? TimeSpan.FromSeconds(90L));
+			Stopwatch clock = Stopwatch.StartNew();
+			await new Ears(Service.Address, "", Voice).HearAsync(_http, Ear.Wav(new byte[48000], 16000), "", "", cap.Token);
+			log?.Invoke($"voce sul PC: risponde in {clock.ElapsedMilliseconds} ms");
+			return (eyes, Voice);
 		}
-		catch (HttpRequestException)
+		catch (Exception ex) when (ex is HttpRequestException || (ex is OperationCanceledException && !ct.IsCancellationRequested))
 		{
 			// Ollama vecchio, o modello non adatto a questo PC: resta la scrittura.
+			log?.Invoke("voce sul PC: " + ((ex is OperationCanceledException) ? "nessuna risposta in tempo" : ex.Message));
 			return (eyes, "");
 		}
 	}

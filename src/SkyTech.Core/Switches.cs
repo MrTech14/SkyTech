@@ -19,7 +19,7 @@ public static partial class Switches
 	[GeneratedRegex("^(muto|disattiva (l')?audio|attiva (l')?audio|riattiva (l')?audio|mute|unmute|كتم( الصوت)?|[إا]لغاء كتم الصوت)([ (].*(\\bm\\b|scorciatoia|shortcut|اختصار).*)?$", RegexOptions.IgnoreCase)]
 	private static partial Regex MuteButton();
 
-	[GeneratedRegex("^((esci da|esci dalla modalità) )?(schermo intero|a schermo intero|(exit )?full ?screen|ملء الشاشة)([ (].*(\\bf\\b|scorciatoia|shortcut|اختصار).*)?$", RegexOptions.IgnoreCase)]
+	[GeneratedRegex("^((esci da|esci dalla modalità) )?(schermo intero|a schermo intero|(exit )?full ?screen|ingrandisci|ripristina|maximi[sz]e|restore|ملء الشاشة|تكبير|استعادة)([ (].*(\\bf\\b|scorciatoia|shortcut|اختصار).*)?$", RegexOptions.IgnoreCase)]
 	private static partial Regex FullButton();
 
 	[GeneratedRegex("youtube|netflix|vlc|spotify|prime video|twitch|disney|vimeo|film e tv|media player|raiplay|mediaset|anghami|shahid", RegexOptions.IgnoreCase)]
@@ -119,6 +119,36 @@ public static partial class Switches
 			return "down";
 		}
 		return SoundOff().IsMatch(text) ? "mute" : (SoundOn().IsMatch(text) ? "unmute" : null);
+	}
+
+	[GeneratedRegex("\\b(chiud\\w*|clos\\w*|اقفل\\w*|قفل\\w*|اغلق\\w*)")]
+	private static partial Regex CloseWord();
+
+	[GeneratedRegex("\\b(anche|pure|altr[ao]|ancora|also|too|another|again|كمان|برضه|تاني\\w*)\\b")]
+	private static partial Regex OneMore();
+
+	[GeneratedRegex("\\b(tutt\\w*|ogni|entramb\\w*|due|tre|quattro|cinque|all|every\\w*|both|two|three|كل\\w*|اتنين|جميع)\\b|\\d")]
+	private static partial Regex Several();
+
+	[GeneratedRegex("^(chiudi|close|اغلاق|إغلاق)( |$)", RegexOptions.IgnoreCase)]
+	private static partial Regex CloseButton();
+
+	/// <summary>Quante cose la persona ha chiesto di chiudere; null se non ne parla o se sono tante.</summary>
+	public static int? Closings(string said)
+	{
+		string text = Instant.Clean(said);
+		int asked = CloseWord().Count(text);
+		return (asked == 0 || Several().IsMatch(text)) ? null : (asked + OneMore().Count(text));
+	}
+
+	/// <summary>Vero se il passo chiude una scheda o una finestra: ripetuto, ne chiude un'altra.</summary>
+	public static bool Closes(Step s, Target t)
+	{
+		if (s.Do.Equals("keys", System.StringComparison.OrdinalIgnoreCase))
+		{
+			return (s.Keys ?? "").Replace(" ", "").ToLowerInvariant() is "ctrl+w" or "ctrl+f4" or "alt+f4" or "ctrl+shift+w";
+		}
+		return s.Do.Equals("click", System.StringComparison.OrdinalIgnoreCase) && (CloseButton().IsMatch(t.Name) || CloseButton().IsMatch(s.Name ?? ""));
 	}
 
 	/// <summary>Quale interruttore tocca questo passo: "play", "mute", "full" o null.</summary>

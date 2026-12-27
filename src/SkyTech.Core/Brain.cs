@@ -97,7 +97,15 @@ public sealed class Brain(Settings s, string key, HttpMessageHandler? handler = 
 			}
 			try
 			{
-				return await AskAsync(model, system, ask, view, "low", ct);
+				using CancellationTokenSource cap = CancellationTokenSource.CreateLinkedTokenSource(ct);
+				cap.CancelAfter(TimeSpan.FromSeconds(14L));
+				return await AskAsync(model, system, ask, view, "low", cap.Token);
+			}
+			catch (OperationCanceledException) when (!ct.IsCancellationRequested && model != array.Last())
+			{
+				// Troppo lento oggi: le prossime volte si parte da quello dopo.
+				log?.Invoke(model + ": troppo lento");
+				_off[model] = true;
 			}
 			catch (HttpRequestException ex2)
 			{

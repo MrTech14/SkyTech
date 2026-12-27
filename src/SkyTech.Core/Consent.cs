@@ -153,7 +153,9 @@ public sealed class Ear(int rate, Action<byte[]> phrase, double pause = 0.35, do
 		}
 		if (_quiet >= pause || _length >= longest)
 		{
-			byte[] all = _now.SelectMany((byte[] c) => c).ToArray();
+			// Un "sì" dura meno di un secondo e alcuni servizi lo rifiutano: il resto è silenzio.
+			int spare = Math.Max(0, (int)((double)rate * 1.2) * 2 - _now.Sum((byte[] c) => c.Length));
+			byte[] all = _now.SelectMany((byte[] c) => c).Concat(new byte[spare]).ToArray();
 			bool enough = _loud >= 0.12;
 			_now.Clear();
 			_loud = 0.0;
