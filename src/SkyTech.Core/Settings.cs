@@ -30,6 +30,12 @@ public sealed class Settings
 	/// <summary>Vuoto: lo sceglie SkyTech fra quelli del servizio.</summary>
 	public string OtherModel { get; set; } = "";
 
+	/// <summary>Modello preparato su questo PC; vuoto se non è ancora stato preparato.</summary>
+	public string LocalModel { get; set; } = "";
+
+	/// <summary>Modello che trascrive la voce su questo PC; vuoto se qui non funziona.</summary>
+	public string LocalEar { get; set; } = "";
+
 	/// <summary>Quanto ragiona il modello dal vivo prima e durante le azioni.</summary>
 	public Thinking Thinking { get; set; } = Thinking.Veloce;
 

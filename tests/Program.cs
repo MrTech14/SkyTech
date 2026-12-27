@@ -558,6 +558,51 @@ const string End = "{\"status\":\"complete\",\"summary\":\"ok\"}";
     var (a, log, d, texts, outs) = await Smart(new[] { "[{\"do\":\"click\",\"x\":5,\"y\":5}]" }, s => ""); d.Asleep = true; a.Say("clicca ok"); await Until(() => outs.Count == 1); Check("schermo bloccato o richiesta di Windows: non clicca, lo dice", d.Hits.Count == 0 && outs[0]["error"].ToString().Contains("protected screen")); a.Stop();
 }
 Check("schermo intero in più modi", Instant.Spoken("mettilo a schermo intero")?.Keys == "f11" && Instant.Spoken("esci dallo schermo intero")?.Keys == "esc" && Instant.Spoken("كبّر الفيديو")?.Keys == "f11" && Switches.OnPlayer(new Target("", "chrome", "Video - YouTube", false)));
+// 29. intelligenza artificiale su questo PC
+{
+    var o = new Home(); var seen = new List<(string, double)>(); using var l = new Local(o);
+    Check("Ollama acceso", await l.RunsAsync(default)); var got = await l.PrepareAsync("", (w, p) => seen.Add((w, p)), default);
+    Check("prepara: scarica il modello piccolo e la voce", got == (Local.Eyes, Local.Hearing) && o.Pulled.SequenceEqual(new[] { Local.Eyes, Local.Hearing }), got + " " + string.Join(",", o.Pulled));
+    Check("prepara: avanzamento da 0 a 1", seen.Count > 2 && seen.All(x => x.Item2 is >= 0 and <= 1) && seen.Last().Item2 == 1.0, string.Join(",", seen));
+    Check("prepara: memoria più grande", o.Made?["from"]?.ToString() == Local.Eyes && o.Made["model"]?.ToString() == Local.Mine && (int)o.Made["parameters"]["num_ctx"] == 8192, o.Made?.ToJsonString());
+}
+{
+    var o = new Home { Have = { "qwen3-vl:4b-instruct", "lfm3-audio:latest", "llama3:latest" } }; using var l = new Local(o); var got = await l.PrepareAsync("", (w, p) => { }, default);
+    Check("prepara: usa ciò che c'è già", got == ("qwen3-vl:4b-instruct", Local.Hearing) && o.Pulled.Count == 0, got + " " + string.Join(",", o.Pulled));
+}
+{
+    var o = new Home { Deaf = true }; using var l = new Local(o); var got = await l.PrepareAsync("", (w, p) => { }, default); Check("voce non disponibile: resta la scrittura", got == (Local.Eyes, ""));
+    o = new Home { Broken = "pull model manifest: 412: requires a newer version of Ollama" }; using var l2 = new Local(o); string why = ""; try { await l2.PrepareAsync("", (w, p) => { }, default); } catch (HttpRequestException ex) { why = ex.Message; } Check("scaricamento fallito: dice perché", why.Contains("newer version"), why);
+    o = new Home { Off = true }; using var l3 = new Local(o); Check("Ollama spento", !await l3.RunsAsync(default));
+}
+{
+    var s = new Settings { Provider = Provider.Local, LocalEar = Local.Hearing }; var e = Ears.For(s, "locale", "chiave-gemini", "chiave-openai"); Check("sul PC la voce non va a nessuna azienda", e.Address.StartsWith("http://127.0.0.1") && e.Key == "" && Ears.For(new Settings { Provider = Provider.Local }, "locale", "chiave-gemini", "chiave-openai") == null);
+    var o = new Home(); using var h = new HttpClient(o); Check("sul PC trascrive", await e.HearAsync(h, Ear.Wav(new byte[3200], 16000), "x", "contesto", default) == "apri chrome" && !o.Form.Contains("contesto") && o.Form.Contains("lfm3-audio"), o.Form.Length > 300 ? o.Form[..300] : o.Form);
+}
+async Task<(Agent, FakeDesktop, Home, List<string>)> AtHome(string[] says)
+{
+    var s = new Settings { Provider = Provider.Local, LocalModel = Local.Eyes }; var o = new Home { Says = says }; var d = new FakeDesktop(); var log = new List<string>(); int woke = 0;
+    var a = new Agent(s, d, h => new TurnLive(s, Local.Service, "locale", Local.Mine, null, null, null, o, c => { woke++; return Task.CompletedTask; }), x => { lock (log) log.Add(x); }, new Brain(s, "locale", o, null, Local.Service));
+    await a.StartAsync(); await Until(() => a.State == AgentState.Ascolto); Check("sul PC: sveglia Ollama prima di collegarsi", woke == 1); return (a, d, o, log);
+}
+{
+    var (a, d, o, log) = await AtHome(new[] { "act|{\"steps\":[{\"do\":\"open\",\"text\":\"notepad\"},{\"do\":\"click\",\"name\":\"Ok\"},{\"do\":\"type\",\"text\":\"latte\"}]}", "done|{\"status\":\"complete\",\"summary\":\"Fatto\"}" });
+    string said = ""; a.ReplyText += x => said += x; bool end = false; a.Finished += (x, u) => end = true; a.Say("apri il blocco note, premi ok e poi scrivi la parola latte"); await Until(() => end, 6000);
+    var b = o.Bodies[0]; string sys = b["messages"][0]["content"].ToString();
+    Check("sul PC: lavora", d.Did.Contains("type latte") && d.Hits.SequenceEqual(new[] { (10, 10) }), string.Join(",", d.Did));
+    Check("sul PC: istruzioni brevi e tre strumenti", sys.Length < 2600 && ((JsonArray)b["tools"]).Count == 3 && b["tools"].ToJsonString().Length < 3600, sys.Length + " " + b["tools"].ToJsonString().Length);
+    Check("sul PC: nessun piano in parallelo", o.Bodies.Count == 2 && o.Bodies.All(x => x["tools"] != null), o.Bodies.Count + "");
+    Check("sul PC: un solo schermo per volta", System.Text.RegularExpressions.Regex.Matches(o.Bodies[1].ToJsonString(), "image_url\":\\{").Count == 1); a.Stop();
+}
+foreach (var (what, raw) in new[] { ("passi", "```json\n{\"steps\":[{\"do\":\"type\",\"text\":\"pane\"}]}\n```"), ("nome e argomenti", "{\"name\":\"act\",\"arguments\":{\"steps\":[{\"do\":\"type\",\"text\":\"pane\"}]}}"), ("un passo solo", "{\"do\":\"type\",\"text\":\"pane\"}") })
+{
+    var (a, d, o, log) = await AtHome(new[] { "say|" + raw, "done|{\"status\":\"complete\",\"summary\":\"Fatto\"}" }); string said = ""; a.ReplyText += x => said += x; bool end = false; a.Finished += (x, u) => end = true; a.Say("scrivi pane"); await Until(() => end, 5000);
+    Check("sul PC: azione scritta come testo, " + what, d.Did.Contains("type pane") && !said.Contains("steps") && !said.Contains("\"do\""), string.Join(",", d.Did) + said); a.Stop();
+}
+{
+    var (a, d, o, log) = await AtHome(new[] { "say|Il pulsante {Salva} è in alto." }); string said = ""; a.ReplyText += x => said += x; a.Say("che cos'è questo?"); await Until(() => said != ""); Check("sul PC: risposta normale con parentesi", said == "Il pulsante {Salva} è in alto." && d.Did.Count == 0, said); a.Stop();
+    var o2 = new Home { Says = new[] { "say|{\"point_2d\": [250, 750]}" } }; var p = await new Brain(new Settings { Provider = Provider.Local }, "locale", o2, null, Local.Service).FindAsync("Salva", new Frame(new byte[10], 1439, 809, 1), default); Check("sul PC: trova un punto da 0 a 1000", p is (0.25, 0.75), p + "");
+}
 Console.WriteLine(bad == 0 ? "\nTUTTO OK" : $"\n{bad} ERRORI"); return bad;
 
 class Voice(string[] words) : HttpMessageHandler { int _i; protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage r, CancellationToken c) => Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(new JsonObject { ["candidates"] = new JsonArray(new JsonObject { ["content"] = new JsonObject { ["parts"] = new JsonArray(new JsonObject { ["text"] = words[Math.Min(_i++, words.Length - 1)] }) } }) }.ToJsonString()) }); }
@@ -649,3 +694,24 @@ class Web(Func<int, JsonObject, string> script) : HttpMessageHandler
     }
 }
 class Mind(Func<string, string> think) : HttpMessageHandler { protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage r, CancellationToken c) { string s = think(await r.Content.ReadAsStringAsync(c)); return new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(new JsonObject { ["candidates"] = new JsonArray(new JsonObject { ["content"] = new JsonObject { ["parts"] = new JsonArray(new JsonObject { ["text"] = s }) } }) }.ToJsonString()) }; } }
+/// Un finto Ollama con le risposte descritte nella sua documentazione.
+class Home : HttpMessageHandler
+{
+    public List<string> Have = new(), Pulled = new(); public JsonObject Made; public bool Deaf, Off; public string Broken = "", Form = ""; public string[] Says = Array.Empty<string>(); public readonly List<JsonObject> Bodies = new();
+    static HttpResponseMessage Ok(string s) => new(HttpStatusCode.OK) { Content = new StringContent(s) };
+    protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage r, CancellationToken c)
+    {
+        if (Off) throw new HttpRequestException("connection refused"); if (r.RequestUri.Host != "127.0.0.1") throw new Exception("esce dal PC: " + r.RequestUri); string path = r.RequestUri.AbsolutePath;
+        if (path == "/api/version") return Ok("{\"version\":\"0.41.0\"}"); if (path == "/v1/models") return Ok("{\"data\":[{\"id\":\"skytech-locale:latest\"}]}");
+        if (path == "/api/tags") return Ok("{\"models\":[" + string.Join(",", Have.Select(x => "{\"name\":\"" + x + "\"}")) + "]}");
+        string text = await r.Content.ReadAsStringAsync(c);
+        if (path == "/v1/audio/transcriptions") { Form = text; return Deaf ? new(HttpStatusCode.BadRequest) { Content = new StringContent("{\"error\":{\"message\":\"model does not support audio\"}}") } : Ok("{\"text\":\" apri chrome \"}"); }
+        var j = (JsonObject)JsonNode.Parse(text);
+        if (path == "/api/pull") { if (Broken != "") return Ok("{\"status\":\"pulling manifest\"}\n{\"error\":\"" + Broken + "\"}\n"); Pulled.Add(j["model"].ToString()); return Ok("{\"status\":\"pulling manifest\"}\n{\"status\":\"pulling a\",\"digest\":\"a\",\"total\":100}\n{\"status\":\"pulling a\",\"digest\":\"a\",\"total\":100,\"completed\":60}\n{\"status\":\"pulling a\",\"digest\":\"a\",\"total\":100,\"completed\":100}\n{\"status\":\"success\"}\n"); }
+        if (path == "/api/create") { Made = j; return Ok("{\"status\":\"success\"}\n"); }
+        string[] p; lock (Bodies) { Bodies.Add(j); p = Says[Math.Min(Bodies.Count, Says.Length) - 1].Split('|', 2); }
+        if (j["stream"]?.ToString() != "true") return Ok(new JsonObject { ["choices"] = new JsonArray(new JsonObject { ["message"] = new JsonObject { ["content"] = p[1] } }) }.ToJsonString());
+        var delta = p[0] == "say" ? new JsonObject { ["content"] = p[1] } : new JsonObject { ["content"] = "", ["tool_calls"] = new JsonArray(new JsonObject { ["index"] = 0, ["id"] = "call_" + Bodies.Count, ["type"] = "function", ["function"] = new JsonObject { ["name"] = p[0], ["arguments"] = p[1] } }) };
+        return Ok("data: " + new JsonObject { ["choices"] = new JsonArray(new JsonObject { ["index"] = 0, ["delta"] = delta }) }.ToJsonString() + "\n\ndata: [DONE]\n\n");
+    }
+}

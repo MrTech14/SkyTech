@@ -15,6 +15,11 @@ public sealed record Ears(string Address, string Key, string Model)
 {
 	public static Ears? For(Settings s, string key, string gemini, string openai)
 	{
+		if (s.Provider == Provider.Local)
+		{
+			// Chi sceglie il proprio PC non vuole che la voce vada altrove, anche se c'è un'altra chiave.
+			return (s.LocalEar.Length > 0) ? new Ears(Local.Service.Address, "", s.LocalEar) : null;
+		}
 		if (s.Provider == Provider.Other && s.OtherAddress.Contains("groq.com"))
 		{
 			return new Ears(s.OtherAddress, key, "whisper-large-v3-turbo");
@@ -42,7 +47,10 @@ public sealed record Ears(string Address, string Key, string Model)
 		if (Address.Length > 0)
 		{
 			req.RequestUri = new Uri(Address + "/audio/transcriptions");
-			req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", Key);
+			if (Key.Length > 0)
+			{
+				req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", Key);
+			}
 			ByteArrayContent file = new ByteArrayContent(wav);
 			file.Headers.ContentType = new MediaTypeHeaderValue("audio/wav");
 			MultipartFormDataContent form = new MultipartFormDataContent
@@ -50,7 +58,8 @@ public sealed record Ears(string Address, string Key, string Model)
 				{ new StringContent(Model), "model" },
 				{ file, "file", "voce.wav" }
 			};
-			if (hint.Length > 0)
+			// I modelli piccoli sul PC ripetono il contesto come se l'avesse detto la persona.
+			if (hint.Length > 0 && Key.Length > 0)
 			{
 				form.Add(new StringContent(hint), "prompt");
 			}

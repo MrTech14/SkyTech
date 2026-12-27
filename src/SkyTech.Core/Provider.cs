@@ -6,5 +6,6 @@ public enum Provider
 	Gemini,
 	OpenAI,
 	Claude,
-	Other
+	Other,
+	Local
 }

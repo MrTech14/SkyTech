@@ -159,12 +159,12 @@ public sealed class Ear(int rate, Action<byte[]> phrase, double pause = 0.35, do
 			_loud = 0.0;
 			if (enough)
 			{
-				phrase(Wav(all));
+				phrase(Wav(all, rate));
 			}
 		}
 	}
 
-	private byte[] Wav(byte[] pcm)
+	public static byte[] Wav(byte[] pcm, int rate)
 	{
 		System.IO.MemoryStream memoryStream = new System.IO.MemoryStream();
 		using System.IO.BinaryWriter w = new System.IO.BinaryWriter(memoryStream);

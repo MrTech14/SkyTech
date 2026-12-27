@@ -19,18 +19,19 @@ namespace SkyTech.Core;
 /// Conversazione a turni con Claude o con un servizio che usa il formato di OpenAI: niente audio in diretta.
 /// La voce viene trascritta a parte, lo schermo parte insieme a ogni richiesta.
 /// </summary>
-public sealed class TurnLive(Settings s, Service service, string key, string model, Func<byte[], CancellationToken, Task<string>>? hear = null, Func<string, CancellationToken, Task<byte[]>>? speak = null, Action<string>? picked = null, HttpMessageHandler? handler = null) : LiveClient(new Uri(service.Address), key)
+public sealed class TurnLive(Settings s, Service service, string key, string model, Func<byte[], CancellationToken, Task<string>>? hear = null, Func<string, CancellationToken, Task<byte[]>>? speak = null, Action<string>? picked = null, HttpMessageHandler? handler = null, Func<CancellationToken, Task>? wake = null) : LiveClient(new Uri(service.Address), key)
 {
-	private const int MaxMessages = 40;
+	private readonly int MaxMessages = service.Home ? 14 : 40;
 
-	private const int MaxImages = 2;
+	private readonly int MaxImages = service.Home ? 1 : 2;
 
 	private readonly HttpClient _http = new HttpClient(handler ?? new SocketsHttpHandler
 	{
 		PooledConnectionLifetime = TimeSpan.FromMinutes(10L)
 	})
 	{
-		Timeout = TimeSpan.FromSeconds(90L)
+		// Sul PC la prima risposta aspetta che il modello entri in memoria.
+		Timeout = TimeSpan.FromSeconds(service.Home ? 180L : 90L)
 	};
 
 	private readonly Lock _gate = new Lock();
@@ -63,13 +64,17 @@ public sealed class TurnLive(Settings s, Service service, string key, string mod
 
 	public override (int W, int H) Space(Frame f)
 	{
-		return (W: f.Width, H: f.Height);
+		return service.Home ? (W: 1000, H: 1000) : (W: f.Width, H: f.Height);
 	}
 
 	public override async Task ConnectAsync(CancellationToken ct)
 	{
 		using CancellationTokenSource cap = CancellationTokenSource.CreateLinkedTokenSource(ct, _life.Token);
-		cap.CancelAfter(TimeSpan.FromSeconds(12L));
+		cap.CancelAfter(TimeSpan.FromSeconds(service.Home ? 30L : 12L));
+		if (wake != null)
+		{
+			await wake(cap.Token);
+		}
 		bool open = _model.Length == 0;
 		_model = await Services.ModelAsync(_http, service, Key, _model, cap.Token);
 		if (open)
@@ -267,9 +272,9 @@ public sealed class TurnLive(Settings s, Service service, string key, string mod
 
 	private JsonObject Body()
 	{
-		string system = Tools.Instructions(s, OpenAILive.Coords);
+		string system = service.Home ? Tools.Brief(s) : Tools.Instructions(s, OpenAILive.Coords);
 		JsonArray tools = new JsonArray();
-		foreach (JsonNode t in Tools.Declarations("pixel in the latest screen image"))
+		foreach (JsonNode t in service.Home ? Tools.Few() : Tools.Declarations("pixel in the latest screen image"))
 		{
 			JsonNode schema = t["parameters"].DeepClone();
 			JsonObject tool = new JsonObject
@@ -415,9 +420,9 @@ public sealed class TurnLive(Settings s, Service service, string key, string mod
 		{
 			if (line.StartsWith("data:", StringComparison.Ordinal) && line.AsSpan(5).Trim() is not "[DONE]" && JsonNode.Parse(line.Substring(5)) is JsonNode json)
 			{
-				if (json["error"] is JsonNode error)
+				if (json["error"] != null)
 				{
-					throw new HttpRequestException("500 " + (error["message"]?.ToString() ?? error.ToString()), null, HttpStatusCode.InternalServerError);
+					throw new HttpRequestException("500 " + Services.Reason(json.ToJsonString()), null, HttpStatusCode.InternalServerError);
 				}
 				yield return json;
 			}
@@ -488,6 +493,33 @@ public sealed class TurnLive(Settings s, Service service, string key, string mod
 		return (new JsonObject { ["role"] = "assistant", ["content"] = content }, calls, text.ToString());
 	}
 
+	/// <summary>I modelli piccoli a volte scrivono l'azione come testo invece di usare lo strumento.</summary>
+	private static (string Name, JsonObject Args)? Loose(string text)
+	{
+		int from = text.IndexOf('{');
+		int to = text.LastIndexOf('}');
+		try
+		{
+			if (from < 0 || to < from || JsonNode.Parse(text.Substring(from, to - from + 1)) is not JsonObject o)
+			{
+				return null;
+			}
+			if (o["do"] != null)
+			{
+				return ("act", new JsonObject { ["steps"] = new JsonArray(o.DeepClone()) });
+			}
+			if ((o["arguments"] ?? o["parameters"]) is JsonObject args && o["name"] != null)
+			{
+				return (o["name"].ToString(), args);
+			}
+			return (o["steps"] != null) ? ("act", o) : ((o["status"] != null) ? ("done", o) : null);
+		}
+		catch (JsonException)
+		{
+			return null;
+		}
+	}
+
 	private async Task<(JsonObject, List<ToolCall>, string)> OthersAsync(StreamReader reader, CancellationToken ct)
 	{
 		List<(string Id, string Name, StringBuilder Args)> parts = new List<(string, string, StringBuilder)>();
@@ -499,7 +531,10 @@ public sealed class TurnLive(Settings s, Service service, string key, string mod
 			if (!string.IsNullOrEmpty(said))
 			{
 				text.Append(said);
-				OnReplyText(said);
+				if (!service.Home)
+				{
+					OnReplyText(said);
+				}
 			}
 			foreach (JsonNode c in (delta?["tool_calls"] as JsonArray) ?? new JsonArray())
 			{
@@ -511,6 +546,18 @@ public sealed class TurnLive(Settings s, Service service, string key, string mod
 				(string id, string name, StringBuilder args) = parts[index];
 				args.Append(c["function"]?["arguments"]);
 				parts[index] = ((id.Length > 0) ? id : (c["id"]?.ToString() ?? ""), (name.Length > 0) ? name : (c["function"]?["name"]?.ToString() ?? ""), args);
+			}
+		}
+		if (service.Home && text.Length > 0)
+		{
+			if (parts.Count == 0 && Loose(text.ToString()) is (string tool, JsonObject written))
+			{
+				parts.Add(("t" + Guid.NewGuid().ToString("N").Substring(0, 8), tool, new StringBuilder(written.ToJsonString())));
+				text.Clear();
+			}
+			else
+			{
+				OnReplyText(text.ToString());
 			}
 		}
 		JsonObject message = new JsonObject { ["role"] = "assistant", ["content"] = text.ToString() };

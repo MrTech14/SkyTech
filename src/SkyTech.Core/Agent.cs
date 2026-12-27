@@ -705,7 +705,7 @@ public sealed class Agent(Settings settings, IDesktop desktop, Func<string?, Liv
 	/// </summary>
 	private async Task PlanAsync(string goal, string situation, bool quick)
 	{
-		if (brain == null || settings.GuideOnly)
+		if (brain is not { Home: false } || settings.GuideOnly)
 		{
 			return;
 		}
@@ -1142,7 +1142,7 @@ public sealed class Agent(Settings settings, IDesktop desktop, Func<string?, Liv
 				jsonObject["warning"] = "nothing changed on screen";
 			}
 			_stuck = (text != null || jsonObject["warning"] != null) ? (_stuck + 1) : 0;
-			if (_stuck == 2 && brain != null)
+			if (_stuck == 2 && brain is { Home: false })
 			{
 				// Due tentativi a vuoto: invece di provarne altri a caso si aspetta un piano del modello forte.
 				_plan = null;
@@ -1699,7 +1699,7 @@ public sealed class Agent(Settings settings, IDesktop desktop, Func<string?, Liv
 		if (brain != null && (elements.Count <= 5 || guess == null) && Snap() is Frame view)
 		{
 			using CancellationTokenSource cap = CancellationTokenSource.CreateLinkedTokenSource(ct);
-			cap.CancelAfter(TimeSpan.FromSeconds(3.5));
+			cap.CancelAfter(TimeSpan.FromSeconds(brain.Home ? 9.0 : 3.5));
 			try
 			{
 				if (await brain.FindAsync(s.Name, view, cap.Token) is (double x, double y))

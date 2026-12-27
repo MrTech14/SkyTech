@@ -8,8 +8,9 @@ using System.Threading.Tasks;
 
 namespace SkyTech.Core;
 
-/// <summary>Un'intelligenza artificiale raggiungibile via Internet. Claude ha un formato suo, gli altri parlano tutti quello di OpenAI.</summary>
-public sealed record Service(string Name, string Address, bool Claude = false)
+/// <summary>Un'intelligenza artificiale. Claude ha un formato suo, gli altri parlano tutti quello di OpenAI.</summary>
+/// <param name="Home">Gira su questo PC: è piccola, quindi riceve istruzioni brevi e uno schermo per volta.</param>
+public sealed record Service(string Name, string Address, bool Claude = false, bool Home = false)
 {
 	public void Authorize(HttpRequestMessage req, string key)
 	{
@@ -112,8 +113,9 @@ public static class Services
 	{
 		try
 		{
-			JsonNode? json = JsonNode.Parse(body);
-			return (json?["error"]?["message"] ?? json?["message"] ?? json?["error"])?.ToString() ?? "";
+			// Alcuni mettono un oggetto in "error", altri solo il testo.
+			JsonObject? o = JsonNode.Parse(body) as JsonObject;
+			return ((o?["error"] as JsonObject)?["message"] ?? o?["message"] ?? o?["error"])?.ToString() ?? "";
 		}
 		catch (System.Text.Json.JsonException)
 		{

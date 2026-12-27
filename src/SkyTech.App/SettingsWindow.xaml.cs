@@ -2,6 +2,9 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
+using System.Net.Http;
+using System.Threading;
+using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
@@ -26,7 +29,12 @@ public partial class SettingsWindow : Window
 
 	private bool _ready;
 
-	private Provider Now => (UseOpenAI.IsChecked == true) ? Provider.OpenAI : ((UseClaude.IsChecked == true) ? Provider.Claude : ((UseOther.IsChecked == true) ? Provider.Other : Provider.Gemini));
+	/// <summary>Modelli già preparati su questo PC: quello che vede e quello che ascolta.</summary>
+	private (string Model, string Ear) _here;
+
+	private readonly CancellationTokenSource _open = new CancellationTokenSource();
+
+	private Provider Now => (UseOpenAI.IsChecked == true) ? Provider.OpenAI : ((UseClaude.IsChecked == true) ? Provider.Claude : ((UseOther.IsChecked == true) ? Provider.Other : ((UseLocal.IsChecked == true) ? Provider.Local : Provider.Gemini)));
 
 	public SettingsWindow(Settings s, Provider? start = null)
 	{
@@ -38,15 +46,19 @@ public partial class SettingsWindow : Window
 			[Provider.Gemini] = Store.Reveal(s.GeminiKeyProtected),
 			[Provider.OpenAI] = Store.Reveal(s.OpenAIKeyProtected),
 			[Provider.Claude] = Store.Reveal(s.ClaudeKeyProtected),
-			[Provider.Other] = Store.Reveal(s.OtherKeyProtected)
+			[Provider.Other] = Store.Reveal(s.OtherKeyProtected),
+			[Provider.Local] = ""
 		};
 		_models = new Dictionary<Provider, string>
 		{
 			[Provider.Gemini] = s.GeminiModel,
 			[Provider.OpenAI] = s.OpenAIModel,
 			[Provider.Claude] = s.ClaudeModel,
-			[Provider.Other] = s.OtherModel
+			[Provider.Other] = s.OtherModel,
+			[Provider.Local] = s.LocalModel
 		};
+		_here = (s.LocalModel, s.LocalEar);
+		Closed += (object? _, EventArgs _) => _open.Cancel();
 		_address = s.OtherAddress;
 		_guessed = Services.Find(_keys[Provider.Other])?.Service?.Address ?? "";
 		foreach (Service known in Services.Unmarked)
@@ -66,6 +78,7 @@ public partial class SettingsWindow : Window
 			Provider.OpenAI => UseOpenAI,
 			Provider.Claude => UseClaude,
 			Provider.Other => UseOther,
+			Provider.Local => UseLocal,
 			_ => UseGemini
 		}).IsChecked = true;
 		(s.Speed switch
@@ -179,8 +192,15 @@ public partial class SettingsWindow : Window
 			Provider.OpenAI => Tongue.Of("Si paga a consumo: serve credito su platform.openai.com. L'abbonamento a ChatGPT non lo comprende."),
 			Provider.Claude => Tongue.Of("Si paga a consumo su platform.claude.com, a parte rispetto all'abbonamento Claude.") + " " + voice,
 			Provider.Other => Tongue.Of("Incolla la chiave di un'altra intelligenza artificiale: SkyTech capisce da solo di chi è e sceglie il modello.") + " " + voice,
+			Provider.Local => Tongue.Of("Gratis, senza chiave e senza Internet: voce e schermo non escono dal PC. È più semplice degli altri: va bene per aprire, cliccare, scrivere e trovare i pulsanti, meno per i lavori lunghi."),
 			_ => Tongue.Of("Voce e schermo in diretta. Ha un piano gratuito con un numero limitato di sessioni al giorno, ma lì Google può usare voce e schermate per migliorare i suoi prodotti. Con il piano a pagamento no.")
 		};
+		KeyBox.Visibility = (Now == Provider.Local) ? Visibility.Collapsed : Visibility.Visible;
+		Here.Visibility = (Now == Provider.Local) ? Visibility.Visible : Visibility.Collapsed;
+		if (Now == Provider.Local)
+		{
+			State();
+		}
 		KeyLink.Visibility = (Now == Provider.Other) ? Visibility.Collapsed : Visibility.Visible;
 		Address.Text = _address;
 		string model = _models[Now];
@@ -213,6 +233,82 @@ public partial class SettingsWindow : Window
 		}
 	}
 
+	/// <summary>Dice a che punto è l'intelligenza artificiale di questo PC.</summary>
+	private async void State()
+	{
+		if (!Prepare.IsEnabled)
+		{
+			return;
+		}
+		HereNote.Text = Tongue.Of("Controllo…");
+		try
+		{
+			bool runs = await Ollama.WakeAsync(_open.Token);
+			if (!Prepare.IsEnabled)
+			{
+				return;
+			}
+			GetOllama.Visibility = runs ? Visibility.Collapsed : Visibility.Visible;
+			HereNote.Text = !runs ? Tongue.Of("Serve Ollama, un programma gratuito. Installalo, poi premi Prepara.")
+				: ((_here.Model.Length == 0) ? Tongue.Of("Ollama è pronto. Premi Prepara: scarica i modelli una volta sola, fino a 4 GB.")
+				: ((_here.Ear.Length > 0) ? Tongue.Of("Pronto: funziona anche senza Internet.") : Tongue.Of("Pronto, ma solo scrivendo: per la voce aggiorna Ollama e premi di nuovo Prepara.")));
+		}
+		catch (OperationCanceledException)
+		{
+		}
+	}
+
+	private async void PrepareHere(object o, RoutedEventArgs e)
+	{
+		Prepare.IsEnabled = false;
+		Problem.Text = "";
+		string failed = "";
+		try
+		{
+			HereNote.Text = Tongue.Of("Preparo…");
+			if (await Ollama.WakeAsync(_open.Token))
+			{
+				using Local local = new Local();
+				_here = await local.PrepareAsync(_models[Provider.Local], (string what, double done) => Dispatcher.BeginInvoke(() =>
+				{
+					HereBar.Visibility = Visibility.Visible;
+					HereBar.Value = done;
+					HereNote.Text = Tongue.Of("Scarico {0}", what) + $" {done:P0}";
+				}), _open.Token);
+				_models[Provider.Local] = _here.Model;
+				if (Now == Provider.Local)
+				{
+					Model.Text = _here.Model;
+				}
+			}
+		}
+		catch (OperationCanceledException)
+		{
+			return;
+		}
+		catch (Exception ex) when (ex is HttpRequestException || ex is System.IO.IOException || ex is System.Text.Json.JsonException)
+		{
+			Store.Log("modelli sul PC: " + ex.Message);
+			failed = ex.Message;
+		}
+		// Gli ultimi avanzamenti sono ancora in coda: lo stato va scritto dopo.
+		await Dispatcher.InvokeAsync(() =>
+		{
+			HereBar.Visibility = Visibility.Collapsed;
+			Prepare.IsEnabled = true;
+			State();
+			Problem.Text = (failed.Length > 0) ? Tongue.Of("Non riuscito: {0}", failed) : "";
+		}, System.Windows.Threading.DispatcherPriority.Background);
+	}
+
+	private void OpenOllama(object o, RoutedEventArgs e)
+	{
+		Process.Start(new ProcessStartInfo("https://ollama.com/download/windows")
+		{
+			UseShellExecute = true
+		});
+	}
+
 	private void OpenKeyPage(object o, RoutedEventArgs e)
 	{
 		Process.Start(new ProcessStartInfo(Now switch
@@ -236,7 +332,12 @@ public partial class SettingsWindow : Window
 			_keys[Provider.Other] = "";
 			chosen = owner;
 		}
-		bool local = chosen == Provider.Other && Uri.TryCreate(_address, UriKind.Absolute, out Uri? home) && home.IsLoopback;
+		if (chosen == Provider.Local && (_here.Model.Length == 0 || _models[chosen] != _here.Model))
+		{
+			Problem.Text = Tongue.Of("Prima premi Prepara.");
+			return;
+		}
+		bool local = chosen == Provider.Local || chosen == Provider.Other && Uri.TryCreate(_address, UriKind.Absolute, out Uri? home) && home.IsLoopback;
 		if (_keys[chosen].Length < 10 && !local)
 		{
 			Problem.Text = Tongue.Of("Incolla la chiave API per continuare.");
@@ -272,6 +373,8 @@ public partial class SettingsWindow : Window
 		_s.ClaudeModel = Kept(Provider.Claude, _s.ClaudeModel);
 		_s.OtherAddress = _address;
 		_s.OtherModel = _models[Provider.Other];
+		_s.LocalModel = _here.Model;
+		_s.LocalEar = _here.Ear;
 		_s.Speed = ((Slow.IsChecked != true) ? ((Mid.IsChecked == true) ? Speed.Equilibrata : Speed.Veloce) : Speed.Calma);
 		_s.Thinking = ((ThinkDeep.IsChecked == true) ? Thinking.Ragionato : Thinking.Veloce);
 		_s.PlainSetup = false;

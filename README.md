@@ -63,6 +63,14 @@ Con **Altro** incolli la chiave e basta: SkyTech capisce di chi è da come inizi
 
 Gemini e ChatGPT sono i più rapidi, perché sentono e vedono in diretta. Claude e gli altri lavorano a turni: ascoltano la frase intera, poi agiscono.
 
+### Su questo PC, gratis e senza Internet
+
+1. Installa [Ollama](https://ollama.com/download/windows), che è gratuito.
+2. Nelle impostazioni scegli **Su questo PC (gratis)** e premi **Prepara**. Scarica una volta sola fino a 4 GB: `qwen3-vl:2b-instruct` per vedere e agire, `lfm3-audio` per ascoltare. Se hai già un modello `qwen3-vl` adatto usa quello.
+3. Premi **Salva**.
+
+Voce e schermo restano sul PC, anche se hai salvato altre chiavi. È un modello piccolo: va bene per aprire app e siti, cliccare, scrivere, cercare e farti indicare un pulsante. Per i lavori lunghi Gemini, ChatGPT e Claude sono molto più capaci. Va meglio con una scheda video da almeno 4 GB. Per provarne uno più grande scrivi il nome in **Modello**, per esempio `qwen3-vl:4b-instruct`, e premi di nuovo **Prepara**.
+
 ## Di sua iniziativa
 
 Mentre il PC è acceso SkyTech può ricordarti le cose e lavorare a orario. Dillo a voce o scrivilo:
@@ -127,7 +135,7 @@ SkyTech chiede il tuo sì prima di pagare, eliminare, spegnere il PC o togliere 
 ## Privacy e costi
 
 - Durante una conferma a voce, la tua risposta viene trascritta dallo stesso servizio con una richiesta separata.
-- Durante una sessione la voce e le immagini dello schermo principale vanno al servizio scelto, Google o OpenAI. A sessione chiusa non parte nulla. Chiudi prima le finestre che non vuoi mostrare.
+- Durante una sessione la voce e le immagini dello schermo principale vanno al servizio scelto. Con "Su questo PC" non escono dal computer. A sessione chiusa non parte nulla. Chiudi prima le finestre che non vuoi mostrare.
 - Con il piano gratuito di Gemini, Google può usare questi contenuti per migliorare i suoi prodotti. Con quello a pagamento no.
 - Il piano a pagamento costa circa 1 o 2 dollari per ora di sessione attiva. È una stima sui prezzi di dicembre 2026 e non comprende i compiti difficili, che usano un secondo modello. Prezzi aggiornati: https://aistudio.google.com/docs/pricing
 - Il piano gratuito di Gemini ha un numero limitato di sessioni al giorno. La sessione si chiude da sola dopo 3 minuti senza attività, e riaprirla ne usa un'altra.

@@ -163,6 +163,10 @@ public partial class App : System.Windows.Application
 	{
 		if (TestEndpoint == null)
 		{
+			if (_s.Provider == Provider.Local)
+			{
+				return (_s.LocalModel.Length > 0) ? "locale" : "";
+			}
 			if (_s.Provider == Provider.Other && _s.OtherKeyProtected.Length == 0 && Uri.TryCreate(_s.OtherAddress, UriKind.Absolute, out Uri? home) && home.IsLoopback)
 			{
 				// Un modello sul proprio PC non ha chiave.
@@ -403,18 +407,24 @@ public partial class App : System.Windows.Application
 		{
 			Provider.Claude => Services.Claude,
 			Provider.Other => new Service("", _s.OtherAddress),
+			Provider.Local => Local.Service,
 			_ => null
 		};
-		Brain? brain = (ep == null) ? new Brain(_s, key, null, Store.Log, service, Ears.For(_s, key, Store.Reveal(_s.GeminiKeyProtected), Store.Reveal(_s.OpenAIKeyProtected)), (_s.Provider != Provider.Claude && Store.Reveal(_s.ClaudeKeyProtected) is { Length: > 0 } claude) ? new Adviser(Services.Claude, claude, _s.ClaudeThinker) : null) : null;
+		Brain? brain = (ep == null) ? new Brain(_s, key, null, Store.Log, service, Ears.For(_s, key, Store.Reveal(_s.GeminiKeyProtected), Store.Reveal(_s.OpenAIKeyProtected)), (_s.Provider is not (Provider.Claude or Provider.Local) && Store.Reveal(_s.ClaudeKeyProtected) is { Length: > 0 } claude) ? new Adviser(Services.Claude, claude, _s.ClaudeThinker) : null) : null;
 		LiveClient Connect(string? resume)
 		{
 			if (service != null)
 			{
-				return new TurnLive(_s, service, key, (_s.Provider == Provider.Claude) ? _s.ClaudeModel : _s.OtherModel, (brain != null && brain.Hears) ? brain.ListenAsync : null, Speech.SayAsync, (string model) =>
+				return new TurnLive(_s, service, key, _s.Provider switch
+				{
+					Provider.Claude => _s.ClaudeModel,
+					Provider.Local => Local.Mine,
+					_ => _s.OtherModel
+				}, (brain != null && brain.Hears) ? brain.ListenAsync : null, Speech.SayAsync, (string model) =>
 				{
 					_s.OtherModel = model;
 					Store.Save(_s);
-				});
+				}, wake: (_s.Provider == Provider.Local) ? Ollama.WakeAsync : null);
 			}
 			return (_s.Provider == Provider.OpenAI) ? new OpenAILive(_s, key, ep) : new GeminiLive(_s, key, resume, ep);
 		}
@@ -673,6 +683,12 @@ public partial class App : System.Windows.Application
 		{
 			return;
 		}
+		if (_s.Provider == Provider.Local && !a.CanHear)
+		{
+			_micWanted = false;
+			_panel.Problem(Tongue.Of("Su questo PC la voce non è pronta: aggiorna Ollama e premi di nuovo Prepara. Intanto puoi scrivere."), Tongue.Of("Impostazioni"), () => Settings());
+			return;
+		}
 		if (_s.Provider is Provider.Claude or Provider.Other && !a.CanHear)
 		{
 			_micWanted = false;
@@ -751,6 +767,9 @@ public partial class App : System.Windows.Application
 			break;
 		case Agent.IdleText:
 			_panel.Line(Tongue.Of(why), 5.0);
+			break;
+		case var _ when _s.Provider == Provider.Local:
+			_panel.Problem(Tongue.Of("L'intelligenza artificiale di questo PC non risponde. Apri le impostazioni e premi Prepara."), Tongue.Of("Impostazioni"), () => Settings());
 			break;
 		case Agent.QuotaText when _s.Provider == Provider.OpenAI:
 			_panel.Problem(Tongue.Of("La chiave OpenAI non ha credito. L'abbonamento a ChatGPT non vale per l'API: puoi ricaricare su OpenAI oppure usare Gemini, che ha un piano gratuito."), Tongue.Of("Usa Gemini"), () => Settings(Provider.Gemini), Tongue.Of("Ricarica OpenAI"), () => Web("https://platform.openai.com/settings/organization/billing/overview"));

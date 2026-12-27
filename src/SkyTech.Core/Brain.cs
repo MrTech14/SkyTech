@@ -21,8 +21,12 @@ public sealed class Brain(Settings s, string key, HttpMessageHandler? handler = 
 	/// <summary>Vero se c'è qualcuno che trascrive la voce.</summary>
 	public bool Hears => _ears != null;
 
+	/// <summary>Gira tutto su questo PC: un modello solo e più lento, quindi niente piani né controlli in parallelo.</summary>
+	public bool Home => s.Provider == Provider.Local;
+
 	private string Thinker => s.Provider switch
 	{
+		Provider.Local => Local.Mine,
 		Provider.OpenAI => s.OpenAIThinker,
 		Provider.Claude => s.ClaudeThinker,
 		Provider.Other => s.OtherModel,
@@ -31,6 +35,7 @@ public sealed class Brain(Settings s, string key, HttpMessageHandler? handler = 
 
 	private string Finder => s.Provider switch
 	{
+		Provider.Local => Local.Mine,
 		Provider.OpenAI => s.OpenAIFinder,
 		Provider.Claude => s.ClaudeModel,
 		Provider.Other => s.OtherModel,
@@ -110,7 +115,8 @@ public sealed class Brain(Settings s, string key, HttpMessageHandler? handler = 
 	public async Task<(double X, double Y)?> FindAsync(string what, Frame view, CancellationToken ct)
 	{
 		bool ai = s.Provider != Provider.Gemini;
-		string system = (ai ? $"Locate one element in a {view.Width}x{view.Height} screenshot. Answer only with JSON: {{\"point\":[x,y]}} in pixels, at the centre of the element, or {{\"point\":null}} if it is not visible." : "Locate one element in the screenshot. Answer only with JSON: {\"point\":[y,x]} normalized to 0-1000, at the centre of the element, or {\"point\":null} if it is not visible.");
+		(int across, int down) = Home ? (1000, 1000) : (view.Width, view.Height);
+		string system = Home ? "Locate one element in the screenshot. Answer only with JSON: {\"point\":[x,y]} normalized to 0-1000, at the centre of the element, or {\"point\":null} if it is not visible." : (ai ? $"Locate one element in a {view.Width}x{view.Height} screenshot. Answer only with JSON: {{\"point\":[x,y]}} in pixels, at the centre of the element, or {{\"point\":null}} if it is not visible." : "Locate one element in the screenshot. Answer only with JSON: {\"point\":[y,x]} normalized to 0-1000, at the centre of the element, or {\"point\":null} if it is not visible.");
 		Match match = Regex.Match(await AskAsync(Finder, system, what, view, "minimal", ct), "\\[\\s*(-?[\\d.]+)\\s*,\\s*(-?[\\d.]+)\\s*\\]");
 		if (!match.Success)
 		{
@@ -129,8 +135,8 @@ public sealed class Brain(Settings s, string key, HttpMessageHandler? handler = 
 		}
 		else
 		{
-			double num7 = num / (double)view.Width;
-			double num4 = num2 / (double)view.Height;
+			double num7 = num / (double)across;
+			double num4 = num2 / (double)down;
 			num5 = num4;
 			num6 = num7;
 		}
