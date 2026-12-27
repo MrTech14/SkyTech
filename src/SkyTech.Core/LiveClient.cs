@@ -65,6 +65,11 @@ public abstract class LiveClient(Uri uri, string key) : IAsyncDisposable
 
 	public abstract void SendAudio(ReadOnlySpan<byte> pcm);
 
+	/// <summary>La persona ha finito la frase: il servizio può rispondere senza aspettare altro silenzio.</summary>
+	public virtual void SpeechEnded()
+	{
+	}
+
 	public abstract void SendFrame(Frame f);
 
 	public abstract void SendText(string text);

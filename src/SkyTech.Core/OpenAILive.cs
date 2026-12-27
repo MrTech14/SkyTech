@@ -67,7 +67,7 @@ public sealed class OpenAILive(Settings s, string key, Uri? endpoint = null) : L
 					["turn_detection"] = new JsonObject
 					{
 						["type"] = "server_vad",
-						["silence_duration_ms"] = s.PauseMs,
+						["silence_duration_ms"] = (s.EndMs > 0) ? s.EndMs : s.PauseMs,
 						["prefix_padding_ms"] = 200,
 						["create_response"] = true,
 						["interrupt_response"] = true

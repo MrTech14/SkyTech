@@ -161,6 +161,16 @@ public sealed class Agent(Settings settings, IDesktop desktop, Func<string?, Liv
 
 	private long _voiceAt;
 
+	private Talk? _talk;
+
+	private readonly Lock _sound = new Lock();
+
+	/// <summary>Ciò che la persona dice mentre SkyTech si sta ancora collegando.</summary>
+	private readonly Queue<byte[]> _waiting = new Queue<byte[]>();
+
+	/// <summary>Elementi sullo schermo quando la persona ha cominciato a parlare.</summary>
+	private Task<IReadOnlyList<UiElement>>? _names;
+
 	private const int LongRequest = 7;
 
 	private const int MaxNudges = 3;
@@ -219,12 +229,19 @@ public sealed class Agent(Settings settings, IDesktop desktop, Func<string?, Liv
 		LiveClient c = connect(resume);
 		c.Ready += () =>
 		{
-			_reconnecting = false;
 			_retries = 0;
 			if (!_started)
 			{
-				_started = true;
 				Push(Snap(), force: true);
+			}
+			using (_sound.EnterScope())
+			{
+				_started = true;
+				_reconnecting = false;
+				while (_waiting.TryDequeue(out byte[]? said))
+				{
+					Pass(said);
+				}
 			}
 			if (State == AgentState.Collegamento)
 			{
@@ -470,20 +487,55 @@ public sealed class Agent(Settings settings, IDesktop desktop, Func<string?, Liv
 			_ear?.Feed(pcm);
 			return;
 		}
-		if (_started && !_reconnecting)
+		using (_sound.EnterScope())
 		{
-			_live?.SendAudio(pcm);
-			// Serve solo al diario: da quando la persona tace a quando succede qualcosa.
-			double sum = 0.0;
-			for (int i = 0; i + 1 < pcm.Length; i += 16)
+			if (_started && !_reconnecting)
 			{
-				short v = (short)(pcm[i] | (pcm[i + 1] << 8));
-				sum += (double)v * (double)v;
+				Pass(pcm);
+				return;
 			}
-			if (Math.Sqrt(sum / (double)Math.Max(1, pcm.Length / 16)) > 700.0)
+			_waiting.Enqueue(pcm.ToArray());
+			if (_waiting.Count > 250)
 			{
-				_voiceAt = Stopwatch.GetTimestamp();
+				_waiting.Dequeue();
 			}
+		}
+	}
+
+	private void Pass(ReadOnlySpan<byte> pcm)
+	{
+		_live?.SendAudio(pcm);
+		_talk ??= new Talk(MicRate, (double)((settings.EndMs > 0) ? settings.EndMs : settings.PauseMs) / 1000.0, SpeechBegan, SpeechEnded);
+		_talk.Feed(pcm);
+		// Serve solo al diario: da quando la persona tace a quando succede qualcosa.
+		double sum = 0.0;
+		for (int i = 0; i + 1 < pcm.Length; i += 16)
+		{
+			short v = (short)(pcm[i] | (pcm[i + 1] << 8));
+			sum += (double)v * (double)v;
+		}
+		if (Math.Sqrt(sum / (double)Math.Max(1, pcm.Length / 16)) > 700.0)
+		{
+			_voiceAt = Stopwatch.GetTimestamp();
+		}
+	}
+
+	/// <summary>Mentre la persona parla si prepara già ciò che servirà: lo schermo di adesso e i nomi dei pulsanti.</summary>
+	private void SpeechBegan()
+	{
+		_names = Task.Run(() => desktop.ElementsAsync(_life.Token));
+		if (_live is { Streams: true })
+		{
+			Task.Run(() => Push(Snap(), force: false));
+		}
+	}
+
+	private void SpeechEnded()
+	{
+		// "Apri…" e poi una pausa: manca il resto, si aspetta.
+		if (settings.EndMs > 0 && !(Stopwatch.GetElapsedTime(_phraseAt) < TimeSpan.FromSeconds(1.5) && Instant.Hanging(_phrase)))
+		{
+			_live?.SpeechEnded();
 		}
 	}
 
@@ -530,6 +582,10 @@ public sealed class Agent(Settings settings, IDesktop desktop, Func<string?, Liv
 			_phrase = "";
 			_did = null;
 			Interlocked.Exchange(ref _claimed, 0);
+			if (_voiceAt != 0)
+			{
+				log?.Invoke($"testo capito {(int)Stopwatch.GetElapsedTime(_voiceAt).TotalMilliseconds} ms dopo l'ultima parola");
+			}
 		}
 		_phrase += t;
 		_phraseAt = Stopwatch.GetTimestamp();
@@ -547,10 +603,12 @@ public sealed class Agent(Settings settings, IDesktop desktop, Func<string?, Liv
 		{
 			step = _quick.Step;
 		}
-		if ((object)step == null)
+		UiElement named = (step == null || step.Do == "open") ? await CalledAsync(phrase) : null;
+		if (step == null && named == null)
 		{
 			return;
 		}
+		step ??= Press(named);
 		if (Stopwatch.GetElapsedTime(_last.At) < TimeSpan.FromSeconds(2.5) && _last.Steps.Any((Step x) => Repeats(x, step)))
 		{
 			return;
@@ -567,8 +625,16 @@ public sealed class Agent(Settings settings, IDesktop desktop, Func<string?, Liv
 		try
 		{
 			Doing?.Invoke(Describe(step.Do, step, desktop.Focused()));
-			if (await Task.Run(() => Instant.TryAsync(step, desktop, _life.Token, spoken: true)))
+			bool made = step.Do != "click" && await Task.Run(() => Instant.TryAsync(step, desktop, _life.Token, spoken: true));
+			if (!made && named != null)
 			{
+				step = Press(named);
+				made = await Task.Run(() => PressAsync(named, step, phrase));
+			}
+			if (made)
+			{
+				// Il modello deve vedere subito che cosa è cambiato.
+				_lastFrameAt = 0L;
 				_did = (step, phrase);
 				_told = false;
 				_closed |= step.Do is "media" or "volume";
@@ -598,6 +664,37 @@ public sealed class Agent(Settings settings, IDesktop desktop, Func<string?, Liv
 		}
 	}
 
+	private static Step Press(UiElement e)
+	{
+		return new Step { Do = "click", Name = e.Name };
+	}
+
+	/// <summary>Il pulsante che la persona ha chiamato per nome, tra quelli visti mentre parlava.</summary>
+	private async Task<UiElement?> CalledAsync(string phrase)
+	{
+		Task<IReadOnlyList<UiElement>>? seen = _names;
+		try
+		{
+			return (seen != null && await Task.WhenAny(seen, Task.Delay(300)) == seen) ? Aim.Called(phrase, await seen) : null;
+		}
+		catch (Exception ex) when (ex is OperationCanceledException || ex is InvalidOperationException)
+		{
+			return null;
+		}
+	}
+
+	private async Task<bool> PressAsync(UiElement e, Step s, string phrase)
+	{
+		Target t = desktop.TargetAt(e.X, e.Y);
+		// La pagina può essere cambiata nel frattempo; ciò che paga, elimina, manda o chiude passa dal modello e dalle conferme.
+		if (t.Name != e.Name || Switches.Of(s, t) != null || Switches.Closes(s, t) || Safety.Check(s, t, false, phrase, "") is not { Verdict: Verdict.Allow, Sends: false })
+		{
+			return false;
+		}
+		await desktop.ClickAsync(e.X, e.Y, "left", 1, _life.Token);
+		return true;
+	}
+
 	/// <summary>Toglie dai passi del modello ciò che SkyTech ha già fatto sentendo la voce.</summary>
 	private async Task<(List<Step> Steps, string Done)> WithoutDoneAsync(List<Step> steps)
 	{
@@ -612,7 +709,7 @@ public sealed class Agent(Settings settings, IDesktop desktop, Func<string?, Liv
 		}
 		bool first = !_told;
 		_told = true;
-		string note = "already done by SkyTech when the user said it: " + done.Do + " " + (done.Text ?? done.Keys ?? done.Direction) + ". ";
+		string note = "already done by SkyTech when the user said it: " + done.Do + " " + (done.Text ?? done.Keys ?? done.Direction ?? done.Name) + ". ";
 		if (first && _phrase == phrase)
 		{
 			// Ha detto solo quello.

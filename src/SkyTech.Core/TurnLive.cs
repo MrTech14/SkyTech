@@ -98,7 +98,7 @@ public sealed class TurnLive(Settings s, Service service, string key, string mod
 	{
 		if (hear != null)
 		{
-			_ear ??= new Ear(MicRate, (byte[] wav) => Task.Run(() => HeardAsync(wav)), (double)s.PauseMs / 1000.0, 30.0, OnSpeech);
+			_ear ??= new Ear(MicRate, (byte[] wav) => Task.Run(() => HeardAsync(wav)), (double)((s.EndMs > 0) ? (s.EndMs + 70) : s.PauseMs) / 1000.0, 30.0, OnSpeech);
 			_ear.Feed(pcm);
 		}
 	}

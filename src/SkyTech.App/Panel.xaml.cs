@@ -194,7 +194,7 @@ public partial class Panel : Window
 	{
 		return s switch
 		{
-			AgentState.Collegamento => Tongue.Of("Mi collego"), 
+			AgentState.Collegamento => Tongue.Of(mic ? "Parla pure" : "Mi collego"), 
 			AgentState.Ascolto => mic ? Tongue.Of("Ti ascolto") : Tongue.Of("Dimmi pure"), 
 			AgentState.Lavoro => Tongue.Of("Ci penso io"), 
 			AgentState.Conferma => Tongue.Of("Serve il tuo sì"), 

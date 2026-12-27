@@ -11,6 +11,19 @@ namespace SkyTech.App;
 /// <summary>Avvia Ollama se è installato ma spento.</summary>
 public static class Ollama
 {
+	/// <summary>Come WakeAsync, e intanto carica i modelli.</summary>
+	public static async Task ReadyAsync(CancellationToken ct)
+	{
+		if (await WakeAsync(ct))
+		{
+			Task.Run(async () =>
+			{
+				using Local local = new Local();
+				await local.WarmAsync(CancellationToken.None);
+			});
+		}
+	}
+
 	public static async Task<bool> WakeAsync(CancellationToken ct)
 	{
 		using Local local = new Local();

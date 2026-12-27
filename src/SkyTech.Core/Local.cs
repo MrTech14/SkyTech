@@ -102,6 +102,22 @@ public sealed class Local(HttpMessageHandler? handler = null, Action<string>? lo
 		}
 	}
 
+	/// <summary>Carica i modelli in memoria appena si apre la sessione, così il primo comando non aspetta.</summary>
+	public async Task WarmAsync(CancellationToken ct)
+	{
+		foreach (string model in new string[2] { Mine, Voice })
+		{
+			try
+			{
+				using HttpResponseMessage res = await _http.PostAsJsonAsync(Root + "/api/generate", new JsonObject { ["model"] = model, ["keep_alive"] = "30m" }, ct);
+			}
+			catch (Exception ex) when (ex is HttpRequestException || ex is OperationCanceledException)
+			{
+				return;
+			}
+		}
+	}
+
 	private async Task StreamAsync(string path, JsonObject body, Action<double>? progress, CancellationToken ct)
 	{
 		using HttpRequestMessage req = new HttpRequestMessage(HttpMethod.Post, Root + path)

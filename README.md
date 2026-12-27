@@ -71,6 +71,12 @@ Gemini e ChatGPT sono i più rapidi, perché sentono e vedono in diretta. Claude
 
 Voce e schermo restano sul PC, anche se hai salvato altre chiavi. È un modello piccolo: va bene per aprire app e siti, cliccare, scrivere, cercare e farti indicare un pulsante. Per i lavori lunghi Gemini, ChatGPT e Claude sono molto più capaci. Va meglio con una scheda video da almeno 4 GB. Per provarne uno più grande scrivi il nome in **Modello**, per esempio `qwen3-vl:4b-instruct`, e premi di nuovo **Prepara**.
 
+## Per andare veloce
+
+- Parla appena premi Ctrl+Alt+Spazio: ti ascolta già mentre si collega.
+- Bastano due parole: "notifiche", "nuovo progetto", "importa". Se sullo schermo c'è un solo pulsante con quel nome, lo preme subito. Le parole più comuni valgono anche se parli in arabo e il sito è in italiano. Pagare, eliminare, inviare e chiudere passano sempre dai controlli.
+- Con **Velocità: Veloce** la frase finisce dopo 0,28 secondi di silenzio. Se ti taglia mentre pensi, scegli **Equilibrata**.
+
 ## Di sua iniziativa
 
 Mentre il PC è acceso SkyTech può ricordarti le cose e lavorare a orario. Dillo a voce o scrivilo:

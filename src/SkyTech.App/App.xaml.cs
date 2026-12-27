@@ -424,7 +424,7 @@ public partial class App : System.Windows.Application
 				{
 					_s.OtherModel = model;
 					Store.Save(_s);
-				}, wake: (_s.Provider == Provider.Local) ? Ollama.WakeAsync : null);
+				}, wake: (_s.Provider == Provider.Local) ? Ollama.ReadyAsync : null);
 			}
 			return (_s.Provider == Provider.OpenAI) ? new OpenAILive(_s, key, ep) : new GeminiLive(_s, key, resume, ep);
 		}
@@ -596,7 +596,13 @@ public partial class App : System.Windows.Application
 		}
 		try
 		{
-			await a.StartAsync();
+			Task open = a.StartAsync();
+			if (_micWanted && _mic == null)
+			{
+				// Si può parlare subito: ciò che si dice mentre si collega arriva appena è pronto.
+				MicOn();
+			}
+			await open;
 		}
 		catch (Exception ex2)
 		{

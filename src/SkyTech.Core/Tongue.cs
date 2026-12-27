@@ -117,6 +117,7 @@ public static class Tongue
 		["Prima premi Prepara."] = ("Press Set up first.", "اضغط جهّز أولًا."),
 		["Su questo PC la voce non è pronta: aggiorna Ollama e premi di nuovo Prepara. Intanto puoi scrivere."] = ("Voice is not ready on this PC: update Ollama and press Set up again. Meanwhile you can type.", "الصوت غير جاهز على هذا الكمبيوتر: حدّث Ollama ثم اضغط جهّز مرة أخرى. يمكنك الكتابة الآن."),
 		["L'intelligenza artificiale di questo PC non risponde. Apri le impostazioni e premi Prepara."] = ("The AI on this PC is not responding. Open the settings and press Set up.", "الذكاء الاصطناعي على هذا الكمبيوتر لا يستجيب. افتح الإعدادات واضغط جهّز."),
+		["Parla pure"] = ("Go ahead, speak", "تفضل، تكلم"),
 		["Di chi è questa chiave?"] = ("Whose key is this?", "لمن هذا المفتاح؟"),
 		["Indirizzo del servizio"] = ("Service address", "عنوان الخدمة"),
 		["Chiave riconosciuta: {0}"] = ("Key recognised: {0}", "تم التعرّف على المفتاح: {0}"),

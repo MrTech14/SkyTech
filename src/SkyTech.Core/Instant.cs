@@ -98,6 +98,15 @@ public static partial class Instant
 		return MoreOfIt().IsMatch(Clean(said).Replace("'", ""));
 	}
 
+	[GeneratedRegex("(^| )(apri|avvia|cerca|scrivi|manda|invia|metti|vai|clicca|premi|chiudi|e|ed|o|poi|il|lo|la|i|gli|le|un|uno|una|di|del|della|a|al|alla|su|sul|sulla|in|nel|nella|con|per|che|the|a|an|to|of|on|in|and|then|with|for|open|search|write|send|click|افتح|ابحث|اكتب|ابعت|دوس|على|علي|في|من|عن|و|ثم|بعدين|ال)$")]
+	private static partial Regex Unfinished();
+
+	/// <summary>Vero se la frase è rimasta a metà: "apri", "cerca un", "افتح".</summary>
+	public static bool Hanging(string said)
+	{
+		return Unfinished().IsMatch(Clean(said));
+	}
+
 	/// <summary>Il comando detto, se è di quelli da fare all'istante; altrimenti null.</summary>
 	public static Step? Spoken(string said)
 	{

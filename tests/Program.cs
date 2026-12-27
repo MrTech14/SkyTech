@@ -614,8 +614,45 @@ foreach (var (said, want) in new (string, int?)[] { ("Chiudi questa pagina.", 1)
     string g = "[{\"do\":\"open\",\"text\":\"https://www.google.com/search?q=anime\"}]"; (a, log, d, texts, outs) = await Smart(new[] { g, g, End }, s => ""); a.Say("cerca anime"); await Until(() => outs.Count == 3, 9000); Check("stessa ricerca: una sola scheda", d.Did.Count(x => x.StartsWith("open")) == 1, string.Join(",", d.Did)); a.Stop();
 }
 {
-    byte[] got = null; var e = new Ear(16000, x => got = x); byte[] Tone(double sec, int v) { var b = new byte[(int)(16000 * sec) * 2]; for (int i = 0; i < b.Length / 2; i++) { short s = (short)(i % 20 < 10 ? v : -v); b[2 * i] = (byte)s; b[2 * i + 1] = (byte)(s >> 8); } return b; }
+    byte[] got = null; var e = new Ear(16000, x => got = x);
     for (int i = 0; i < 10; i++) e.Feed(Tone(0.05, 20)); for (int i = 0; i < 5; i++) e.Feed(Tone(0.05, 6000)); for (int i = 0; i < 9; i++) e.Feed(Tone(0.05, 20)); Check("un «sì» breve arriva lungo più di un secondo", got != null && got.Length - 44 >= 38400, (got?.Length ?? 0) + "");
+}
+// 31. veloce come una persona: fine della frase, ascolto mentre si collega, pulsanti per nome
+static byte[] Tone(double sec, int v, int rate = 16000) { var b = new byte[(int)(rate * sec) * 2]; for (int i = 0; i < b.Length / 2; i++) { short s = (short)(i % 20 < 10 ? v : -v); b[2 * i] = (byte)s; b[2 * i + 1] = (byte)(s >> 8); } return b; }
+static bool Closed(JsonObject m) => m["realtimeInput"]?["audioStreamEnd"] != null;
+{
+    int began = 0, ended = 0; var k = new Talk(16000, 0.28, () => began++, () => ended++); void F(double sec, int v) { for (int i = 0; i < Math.Round(sec / 0.04); i++) k.Feed(Tone(0.04, v)); }
+    F(1, 30); Check("silenzio: niente", began == 0 && ended == 0); F(0.04, 8000); F(0.4, 30); Check("un clic non è una frase", ended == 0);
+    F(0.8, 6000); Check("comincia a parlare", began >= 1 && ended == 0); F(0.2, 30); Check("pausa breve: non ha finito", ended == 0); F(0.4, 6000); F(0.24, 30); Check("ancora no", ended == 0); F(0.08, 30); Check("dopo 0,28 s ha finito", ended == 1); F(2, 30); Check("una volta sola", ended == 1);
+    var quiet = new Talk(16000, 0.28, () => { }, () => ended = 99); for (int i = 0; i < 200; i++) quiet.Feed(Tone(0.04, 300)); Check("rumore di fondo: non è voce", ended == 1);
+}
+foreach (var (said, want) in new[] { ("apri", true), ("cerca un", true), ("افتح", true), ("apri chrome e", true), ("ابحث عن", true), ("apri chrome", false), ("الإشعارات", false), ("chiudi questa pagina", false), ("", false) }) Check($"frase a metà: «{said}»", Instant.Hanging(said) == want);
+{
+    var page = new[] { new UiElement("link", "Notifiche, 3 nuove", 1500, 50), new UiElement("button", "Nuovo progetto", 300, 200), new UiElement("link", "Home", 50, 50), new UiElement("link", "Home", 50, 900), new UiElement("button", "Invia", 900, 900), new UiElement("button", "Avanti", 40, 20), new UiElement("tab", "Import (Ctrl+I)", 200, 80), new UiElement("button", "Chiudi", 1900, 10) };
+    foreach (var (said, want) in new[] { ("الإشعارات", 1500), ("notifiche", 1500), ("apri le notifiche", 1500), ("Nuovo progetto.", 300), ("مشروع جديد", 300), ("clicca su nuovo progetto", 300), ("import", 200), ("home", 0), ("invia", 0), ("avanti", 0), ("chiudi", 0), ("apri le notifiche e leggile", 0), ("nuovo", 0), ("sì", 0) })
+        Check($"pulsante chiamato per nome: «{said}»", (Aim.Called(said, page)?.X ?? 0) == want, Aim.Called(said, page) + "");
+}
+{
+    var ends = new List<long>(); var clock = Stopwatch.StartNew(); var s = new Settings(); var (a, f, log, d) = await Boot(s, async (x, n, m) => { if (m["setup"] != null) await x.Send(Ready); if (Closed(m)) lock (ends) ends.Add(clock.ElapsedMilliseconds); }); await Until(() => a.State == AgentState.Ascolto);
+    for (int i = 0; i < 20; i++) a.Audio(Tone(0.04, 6000)); long stop = clock.ElapsedMilliseconds; for (int i = 0; i < 8; i++) { a.Audio(Tone(0.04, 20)); await Task.Delay(40); }
+    Check("dice subito al servizio che la frase è finita", await Until(() => ends.Count == 1) && ends[0] - stop < 420, string.Join(",", ends) + " " + stop); a.Stop();
+}
+{
+    // Il collegamento ci mette un secondo: ciò che si dice intanto non si perde.
+    int sound = 0, end = 0; var f = new Fake(async (x, n, m) => { if (m["setup"] != null) { await Task.Delay(700); await x.Send(Ready); } if (m["realtimeInput"]?["audio"] != null) sound++; if (Closed(m)) end++; }); var s = new Settings(); var a = new Agent(s, new FakeDesktop(), h => new GeminiLive(s, "k", h, f.Uri), x => { });
+    var open = a.StartAsync(); for (int i = 0; i < 20; i++) a.Audio(Tone(0.04, 6000)); for (int i = 0; i < 9; i++) a.Audio(Tone(0.04, 20)); bool before = sound == 0; await open; Check("parla mentre si collega: arriva tutto, in ordine", before && await Until(() => sound == 29 && end == 1), sound + " " + end); a.Stop();
+}
+{
+    // Pulsante detto per nome: parte da solo, e il modello non lo ripreme.
+    var outs = new List<JsonObject>(); var clock = new Stopwatch(); bool said = false; var (a, f, log, d) = await Boot(new Settings(), async (x, n, m) => { if (m["setup"] != null) await x.Send(Ready); if (Closed(m) && !said) { said = true; await x.Send("{\"serverContent\":{\"inputTranscription\":{\"text\":\"الإشعارات\"}}}"); await Task.Delay(500); await x.Send(Call("n1", "act", "{\"steps\":[{\"do\":\"click\",\"name\":\"Notifiche\"}]}")); } if (m["toolResponse"]?["functionResponses"]?[0] is JsonObject r) outs.Add((JsonObject)r["response"].DeepClone()); });
+    d.See = () => new[] { new UiElement("link", "Notifiche", 700, 40), new UiElement("button", "Elimina", 900, 40) }; d.Under = new Target("Notifiche", "chrome", "Facebook", false); await Until(() => a.State == AgentState.Ascolto);
+    for (int i = 0; i < 15; i++) a.Audio(Tone(0.04, 6000)); for (int i = 0; i < 9; i++) a.Audio(Tone(0.04, 20)); clock.Start(); await Until(() => d.Hits.Count == 1); long took = clock.ElapsedMilliseconds; await Until(() => outs.Count == 1);
+    Check("«الإشعارات»: preme Notifiche da solo, una volta", d.Hits.SequenceEqual(new[] { (700, 40) }) && took < 400 && outs.Count == 1 && outs[0]["output"].ToString().Contains("already done"), took + " ms " + string.Join(",", d.Hits) + (outs.Count > 0 ? outs[0].ToJsonString() : "")); a.Stop();
+}
+foreach (var (what, under) in new[] { ("la pagina è cambiata", new Target("Altro", "chrome", "Facebook", false)), ("pulsante che elimina", new Target("Elimina account", "chrome", "Facebook", false)) })
+{
+    string name = under.Name == "Altro" ? "Notifiche" : under.Name; bool said = false; var (a, f, log, d) = await Boot(new Settings(), async (x, n, m) => { if (m["setup"] != null) await x.Send(Ready); if (Closed(m) && !said) { said = true; await x.Send("{\"serverContent\":{\"inputTranscription\":{\"text\":\"" + name + "\"}}}"); } });
+    d.See = () => new[] { new UiElement("button", name, 700, 40) }; d.Under = under; await Until(() => a.State == AgentState.Ascolto); for (int i = 0; i < 15; i++) a.Audio(Tone(0.04, 6000)); for (int i = 0; i < 9; i++) a.Audio(Tone(0.04, 20)); await Until(() => said); await Task.Delay(700); Check("per nome, ma non preme da solo: " + what, said && d.Hits.Count == 0, string.Join(",", d.Hits)); a.Stop();
 }
 Console.WriteLine(bad == 0 ? "\nTUTTO OK" : $"\n{bad} ERRORI"); return bad;
 

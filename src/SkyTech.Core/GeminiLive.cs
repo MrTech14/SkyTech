@@ -59,7 +59,7 @@ public sealed class GeminiLive(Settings s, string key, string? resume, Uri? endp
 			["tools"] = new JsonArray((JsonNode)new JsonObject { ["functionDeclarations"] = tools }),
 			["realtimeInputConfig"] = new JsonObject { ["automaticActivityDetection"] = new JsonObject
 			{
-				// Google consiglia 500-800. Con Veloce si scende un po': meno ancora taglierebbe le frasi a metà.
+				// Di solito la fine della frase la segnala SkyTech, prima; questo vale quando c'è rumore.
 				["silenceDurationMs"] = s.PauseMs,
 				["prefixPaddingMs"] = 200
 			} },
@@ -130,6 +130,11 @@ public sealed class GeminiLive(Settings s, string key, string? resume, Uri? endp
 	public override void SendText(string text)
 	{
 		Realtime("text", text);
+	}
+
+	public override void SpeechEnded()
+	{
+		Realtime("audioStreamEnd", true);
 	}
 
 	public override void MicPaused()

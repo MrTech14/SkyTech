@@ -71,6 +71,15 @@ public sealed class Settings
 		_ => 800,
 	};
 
+	/// <summary>Silenzio che basta a SkyTech per dire al servizio che la frase è finita; 0: decide il servizio.</summary>
+	[JsonIgnore]
+	public int EndMs => Speed switch
+	{
+		Speed.Veloce => 280,
+		Speed.Equilibrata => 400,
+		_ => 0,
+	};
+
 	public bool SpeakReplies { get; set; }
 
 	public bool StartWithMic { get; set; } = true;
